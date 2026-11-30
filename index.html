@@ -3233,7 +3233,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v99";
+const APP_VER="cs-v100";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3243,6 +3243,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v100",f:"30/11/2026",it:[[["adm","aud"],"📋 Programa de costura: queda guardado en el celular (también sin señal), se vuelve a descargar solo si falta y en el formulario se ve si está cargado."]]},
  {v:"cs-v99",f:"30/11/2026",it:[[["adm","aud"],"📅 Campos de fecha: ya puedes escribir el año completo (2026) sin que se corte en 0002 o 0020."]]},
  {v:"cs-v98",f:"28/11/2026",it:[["adm","⏸ La sincronización con tus Excel de la PC queda en pausa: la app ya no escribe en ellos hasta corregir el problema que los dañaba."]]},
  {v:"cs-v97",f:"28/11/2026",it:[[["adm","aud"],"🏷 Lista de clientes: «UNAS» ahora es UNSA (si se escribe UNAS, se corrige solo)."]]},
@@ -3497,6 +3498,24 @@ try{if(!ls.get("cs_pc_v98",null)){pcCfgSet({auto:false});ls.set("cs_pc_v98",1)}}
 pcExcels=async function(){return{hechos:[],mal:["La sincronización con tus Excel está en pausa: no se escribió nada en ellos."]}};
 pcSoloExcel=async function(){};
 (function(){const c=$("pcCard");if(!c)return;const p=c.querySelector("p.sub");if(p)p.innerHTML="⏸ <b>La sincronización con tus Excel está en pausa</b> mientras se corrige un problema que dañaba el archivo. La app <b>no escribe</b> en tus Excel. La <b>carpeta</b> de PDF diarios de Auditoría de Proceso sigue funcionando."})();
+/* ================= v100: el programa de costura siempre listo en el celular (guardado doble, descarga reintentada y aviso visible) */
+(function(){
+ const DB="cs_prog_db";
+ const idb=(m,v)=>new Promise(r=>{try{const q=indexedDB.open(DB,1);q.onupgradeneeded=()=>q.result.createObjectStore("k");q.onerror=()=>r(null);q.onsuccess=()=>{try{const t=q.result.transaction("k",m==="s"?"readwrite":"readonly"),o=t.objectStore("k");if(m==="s"){o.put(v,"p");t.oncomplete=()=>r(1)}else{const g=o.get("p");g.onsuccess=()=>r(g.result||null)}t.onerror=()=>r(null)}catch(e){r(null)}}}catch(e){r(null)}});
+ const _set=ls.set;ls.set=function(k,v){_set.call(ls,k,v);if(k===PRG_K)idb("s",v)};
+ if(!PROG||!PROG.of)idb("g").then(p=>{if(p&&p.of&&(!PROG||!PROG.of)){PROG=p;try{progCardRender()}catch(e){}}});
+ else idb("s",PROG);
+ const falta=()=>!PROG||!PROG.of;
+ setInterval(()=>{if(S.token&&!S.prueba&&falta()&&navigator.onLine!==false)progCargar(true)},45000);
+ addEventListener("online",()=>{if(S.token&&!S.prueba)progCargar(true)});
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&S.token&&!S.prueba&&falta())progCargar(true)});
+ const est=()=>{const o=$("fOf")&&$("fOf").offsetParent?$("fOf"):document.querySelector('#mfBody [data-c="of"]');if(!o)return;const h=o.closest("label")||o.parentElement,p=h.parentElement;let b=p.querySelector(":scope > .prgEst");
+  if(!b){b=document.createElement("div");b.className="prgEst";b.style.cssText="grid-column:1/-1;margin:2px 0 2px;font-size:12px;opacity:.85";h.insertAdjacentElement("afterend",b)}
+  b.innerHTML=falta()?'<b style="color:var(--crit,#c0392b)">⚠ El programa de costura aún no está en este celular.</b> Conéctate a internet un momento y se descarga solo; después funciona sin señal.':"📋 Programa listo: "+Object.keys(PROG.of).length+" OF (funciona sin señal)"};
+ {const g=go;go=function(t){const r=g.apply(this,arguments);if(t==="form"||t==="mod")setTimeout(est,500);return r}}
+ {const m=renderMF;renderMF=function(){const r=m.apply(this,arguments);setTimeout(est,120);return r}}
+ setInterval(()=>{try{if(S.tab==="form"||S.tab==="mod")est()}catch(e){}},8000);
+})();
 /* ================= v83: la administradora principal corrige el tipo de una marca de asistencia (con motivo) */
 const ACOR_MOT=["Se equivocó de botón al marcar","Marcó ingreso de jornada en vez de llegada a taller","Marcó llegada a taller en vez de ingreso de jornada","Marcó salida en vez de salida de taller","Marcó llegada en vez de salida de taller","Falla de señal o GPS al marcar","Olvidó marcar a tiempo"];
 function acorTalleres(cur){const L=[...new Set([...document.querySelectorAll("#lTal option")].map(o=>up(o.value||"")).concat(ASD.map(x=>up(x.taller||""))).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es"));if(cur&&!L.includes(up(cur)))L.unshift(up(cur));
