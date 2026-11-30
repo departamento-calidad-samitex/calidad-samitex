@@ -3032,6 +3032,9 @@ instMostrar();
 })();
 </script>
 <script>
+/* v99: en los campos de fecha, no procesar el año mientras se escribe (0002, 0020...) */
+(function(){const ok=e=>{const el=e.target;if(!el||el.tagName!=="INPUT"||el.type!=="date")return true;const y=parseInt(String(el.value||"").slice(0,4),10);return !el.value||(y>=1900&&y<=2100)};
+["input","change"].forEach(t=>document.addEventListener(t,e=>{if(!ok(e))e.stopImmediatePropagation()},true))})();
 /* ================= v79: fondo claro u oscuro (cada usuario elige) */
 function temaAct(){return document.documentElement.getAttribute("data-theme")==="light"?"light":"dark"}
 function temaPon(t,guardar){document.documentElement.setAttribute("data-theme",t);if(guardar){try{localStorage.setItem("cs_tema",t)}catch(e){}}
@@ -3230,7 +3233,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v98";
+const APP_VER="cs-v99";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3240,6 +3243,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v99",f:"30/11/2026",it:[[["adm","aud"],"📅 Campos de fecha: ya puedes escribir el año completo (2026) sin que se corte en 0002 o 0020."]]},
  {v:"cs-v98",f:"28/11/2026",it:[["adm","⏸ La sincronización con tus Excel de la PC queda en pausa: la app ya no escribe en ellos hasta corregir el problema que los dañaba."]]},
  {v:"cs-v97",f:"28/11/2026",it:[[["adm","aud"],"🏷 Lista de clientes: «UNAS» ahora es UNSA (si se escribe UNAS, se corrige solo)."]]},
  {v:"cs-v96",f:"28/11/2026",it:[[["adm","aud"],"🏷 En la lista de clientes: «INS» reemplaza a Inst./Universidad Nacional de Salud. MARZOTTO y QUEENS ya no salen como cliente (si se escriben, se corrigen a JOHN HOLDEN)."]]},
