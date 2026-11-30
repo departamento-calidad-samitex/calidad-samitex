@@ -2417,7 +2417,7 @@ function progInfoHtml(x){const L=Array.isArray(x.l)?x.l.join(", "):x.l||"";
 function progAplicar(el,alerta){const x=progBuscar(el.value);const host=el.closest("label")||el.parentElement;let box=host.parentElement.querySelector(":scope > .prgInfo");
   if(!x){const v=String(el.value||"").trim();if(alerta&&PROG&&PROG.of&&prgKey(v).length>=4){if(!box){box=document.createElement("div");box.className="prgInfo note";box.style.cssText="grid-column:1/-1;margin:2px 0 4px";host.insertAdjacentElement("afterend",box)}box.innerHTML=`<div style="font-size:12.5px;line-height:1.45;font-weight:600">⚠ La OF ${esc(v)} no está en el programa de costura. Revisa que esté bien escrita.</div>`}else if(box)box.remove();return}
   if(!box){box=document.createElement("div");box.className="prgInfo note";box.style.cssText="grid-column:1/-1;margin:2px 0 4px";host.insertAdjacentElement("afterend",box)}box.innerHTML=progInfoHtml(x);
-  const lin1=Array.isArray(x.l)&&x.l.length?String(x.l[0]).replace(/\s*\(taller\)$/,""):"";const val={cli:x.c,art:x.a,color:x.co,desc:x.m,lin:lin1};let n=0;
+  const lin1=Array.isArray(x.l)&&x.l.length?String(x.l[0]).replace(/\s*\(taller\)$/,""):"";const val={cli:x.c,art:x.a,color:x.co,desc:x.m,lin:(S.mf&&S.mf.mod==="proceso"&&el.id!=="fOf")?(linGrp(lin1)||linGrp(x.m)||""):lin1};let n=0;
   if(el.id==="fOf"){const ids={cli:"fCli",art:"fArt",color:"fColor",desc:"fDesc",lin:"fLin"};for(const k in ids){if(val[k]&&!String(S.form[k]||"").trim()){S.form[k]=String(val[k]);$(ids[k]).value=S.form[k];n++}}if(n)saveDraft()}
   else if(S.mf){for(const k in val){const inp=document.querySelector(`#mfBody [data-c="${k}"]`);if(inp&&val[k]&&!String(S.mf.c[k]||"").trim()){S.mf.c[k]=String(val[k]);inp.value=S.mf.c[k];n++}}if(n){saveMF();try{libBarRender()}catch(e){}try{mfFixUpd()}catch(e){}}}
   /* v71: el lote (cantidad de la OF en el programa) también se llena solo */
@@ -3233,7 +3233,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v100";
+const APP_VER="cs-v101";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3243,6 +3243,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v101",f:"30/11/2026",it:[[["adm","aud"],"📋 Auditoría de Proceso: «Línea» ahora se elige de una lista (Pantalones, Sacos, Camisas, Reproceso, Acabado) y se llena sola al escribir la OF."]]},
  {v:"cs-v100",f:"30/11/2026",it:[[["adm","aud"],"📋 Programa de costura: queda guardado en el celular (también sin señal), se vuelve a descargar solo si falta y en el formulario se ve si está cargado."]]},
  {v:"cs-v99",f:"30/11/2026",it:[[["adm","aud"],"📅 Campos de fecha: ya puedes escribir el año completo (2026) sin que se corte en 0002 o 0020."]]},
  {v:"cs-v98",f:"28/11/2026",it:[["adm","⏸ La sincronización con tus Excel de la PC queda en pausa: la app ya no escribe en ellos hasta corregir el problema que los dañaba."]]},
@@ -3516,6 +3517,14 @@ pcSoloExcel=async function(){};
  {const m=renderMF;renderMF=function(){const r=m.apply(this,arguments);setTimeout(est,120);return r}}
  setInterval(()=>{try{if(S.tab==="form"||S.tab==="mod")est()}catch(e){}},8000);
 })();
+/* ================= v101: en Auditoría de Proceso, «Línea» se elige de una lista (Pantalones, Sacos, Camisas, Reproceso, Acabado) */
+(function(){const OPT=["PANTALONES","SACOS","CAMISAS","REPROCESO","ACABADO"];
+ const fix=()=>{const f=S.mf;if(!f||f.mod!=="proceso")return;const i=document.querySelector('#mfBody input[data-c="lin"]');if(!i)return;
+  let v=String(f.c.lin||"");const g=linGrp(v);if(g&&OPT.includes(g)&&v!==g){v=g;f.c.lin=g}
+  const sel=document.createElement("select");sel.dataset.c="lin";sel.setAttribute("aria-label","Línea");
+  sel.innerHTML='<option value="">Elige…</option>'+(v&&!OPT.includes(v)?`<option value="${esc(v)}" selected>${esc(v)}</option>`:"")+OPT.map(o=>`<option value="${o}"${o===v?" selected":""}>${o}</option>`).join("");
+  i.replaceWith(sel)};
+ const m=renderMF;renderMF=function(){const r=m.apply(this,arguments);try{fix()}catch(e){}return r}})();
 /* ================= v83: la administradora principal corrige el tipo de una marca de asistencia (con motivo) */
 const ACOR_MOT=["Se equivocó de botón al marcar","Marcó ingreso de jornada en vez de llegada a taller","Marcó llegada a taller en vez de ingreso de jornada","Marcó salida en vez de salida de taller","Marcó llegada en vez de salida de taller","Falla de señal o GPS al marcar","Olvidó marcar a tiempo"];
 function acorTalleres(cur){const L=[...new Set([...document.querySelectorAll("#lTal option")].map(o=>up(o.value||"")).concat(ASD.map(x=>up(x.taller||""))).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es"));if(cur&&!L.includes(up(cur)))L.unshift(up(cur));
