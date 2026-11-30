@@ -1362,7 +1362,7 @@ const FORMS={
   ["tabla","Ítems auditados","it",18,[["art","Artículo"],["desc","Descrip. material"],["lote","Lote aud.","num"],["mue","Cant. muestra","auto"],["cd","Cant. defectos","num"],["cod","Cód. defecto","def","AV"],["def","Defecto","auto"],["ar","A/R","ar"]]],
   ["check","Checklist de tests","tst",lst("SOLIDEZ AL FROTE|SOLIDEZ AL LAVADO|PRUEBA DE ENCOGIMIENTO|RESISTENCIA - FUNCIONALIDAD|PRUEBA DE OXIDO")],
   ["obs","Observaciones","obs",5],["fotos","Fotos de defectos u observaciones",6],["res","Resultado",["APROBADO","RECHAZADO"]],["firmas",[["A","Auditor de calidad"],["T","Proveedor"]]]],
- corte:[["sub","Formato de corte",{cam:"Camisería",sac:"Sacos dama y caballero",pan:"Pantalón y falda"}],["op","Tipo de corte","tcor",["MUESTRA","PRODUCCIÓN"]],
+ corte:[["sub","Formato de corte",{cam:"Camisería",sac:"Sacos dama y caballero · Sacón · Blazer · Chaleco",pan:"Pantalón y falda"}],["op","Tipo de corte","tcor",["MUESTRA","PRODUCCIÓN"]],
   ["campos","Datos del corte",[["cli","Cliente"],["prov","Proveedor"],["desc","Descripción"],["tp","Tipo de prenda"],["of","O.F / OC"],["art","Artículo"],["color","Color"],["ent","Entalle"],["fecha","Fecha","fecha"],["aud","Auditor","aud"],["comp","Composición"],["tallas","Tallas"]]],
   ["tabla","Defectos encontrados","df",12,[["cod","Cód. defecto","def","CR"],["def","Defecto","auto"],["cant","Cant. defecto","num"],["obs","Observaciones"]]],
   ["check","Checklist de piezas de prenda","pz","PZ"],["check","Checklist de avíos","av","AV"],
@@ -3233,7 +3233,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v101";
+const APP_VER="cs-v102";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3243,6 +3243,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v102",f:"01/12/2026",it:[[["adm","aud"],"✂ Auditoría de Corte: el formato de sacos ahora dice «Sacos dama y caballero · Sacón · Blazer · Chaleco»."]]},
  {v:"cs-v101",f:"30/11/2026",it:[[["adm","aud"],"📋 Auditoría de Proceso: «Línea» ahora se elige de una lista (Pantalones, Sacos, Camisas, Reproceso, Acabado) y se llena sola al escribir la OF."]]},
  {v:"cs-v100",f:"30/11/2026",it:[[["adm","aud"],"📋 Programa de costura: queda guardado en el celular (también sin señal), se vuelve a descargar solo si falta y en el formulario se ve si está cargado."]]},
  {v:"cs-v99",f:"30/11/2026",it:[[["adm","aud"],"📅 Campos de fecha: ya puedes escribir el año completo (2026) sin que se corte en 0002 o 0020."]]},
