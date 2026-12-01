@@ -2309,16 +2309,16 @@ darVB=async function(r,b){if(S.prueba){toast("En modo prueba no se da V°B°.");
   $("vbdNo").onclick=()=>d.remove();
   $("vbdOk").onclick=async()=>{const er=$("vbdErr"),ok=$("vbdOk"),obs=($("vbdObs").value||"").trim();er.hidden=true;let firma=mf.firma||"";
     if(pad){if(!pad.dirty){er.textContent="Dibuja tu firma en el recuadro blanco.";er.hidden=false;return}firma=pad.png()}
-    ok.disabled=true;ok.textContent="Armando el PDF con tu firma…";
+    ok.disabled=true;ok.textContent="Armando el PDF con tu firma…";d.style.display="none";toast("✔ Dando V°B° por detrás… puedes seguir trabajando");
     try{if(pad){try{const g=await apiX(S.admin?"adminGuardarFirma":"audGuardarFirma",firma);if(g&&g.ok)mf.firma=firma}catch(x){}}
       const srv=await apiX("imagenes",r.id),ts=Date.now(),nom=mf.nombre||(S.me&&S.me.nombre)||"";
       const im={firmaA:srv.firmaA||"",firmaT:srv.firmaT||"",fotos:(srv.fotos||[]).map(x=>x.src).filter(Boolean),...supIm(r),firmaVB:firma,vbNom:nom,vbObs:obs};
       const pdf=await pdfDe({...r,vb:ts,vbObs:obs},im);ok.textContent="Registrando…";
       const x=await apiX(S.admin?"adminVB":"audVB",r.id,pdf,obs);
-      if(!x.ok){er.textContent=x.msg||"No se pudo registrar el V°B°.";er.hidden=false;ok.disabled=false;ok.textContent="✔ Firmar V°B°";return}
+      if(!x.ok){d.style.display="";er.textContent=x.msg||"No se pudo registrar el V°B°.";er.hidden=false;ok.disabled=false;ok.textContent="✔ Firmar V°B°";return}
       d.remove();toast("V°B° registrado con tu firma");r.vb=ts;r.vbObs=obs;r.vbNom=nom;
       if(S.admin)cargarHist();else{VBA=VBA.filter(z=>z.id!==r.id);renderVBAud();const h=HIS.find(z=>z.id===r.id);if(h){h.vb=ts;h.vbObs=obs;h.vbNom=nom}try{renderHist()}catch(e){}}}
-    catch(x){er.textContent="No se pudo registrar el V°B°. Revisa tu conexión.";er.hidden=false;ok.disabled=false;ok.textContent="✔ Firmar V°B°"}}};
+    catch(x){d.style.display="";er.textContent="No se pudo registrar el V°B°. Revisa tu conexión.";er.hidden=false;ok.disabled=false;ok.textContent="✔ Firmar V°B°"}}};
 /* firma guardada del auditor (en este celular): «Usar mi firma» la carga en el recuadro */
 const MIF_K="af_mifirma";
 function mifGet(){const o=ls.get(MIF_K,null);return o&&o.png&&o.nom&&S.me&&S.me.nombre&&o.nom===S.me.nombre?o.png:""}
@@ -3233,7 +3233,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v108";
+const APP_VER="cs-v109";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3243,6 +3243,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v109",f:"01/12/2026",it:[[["adm","aud"],"✔ Dar V°B° ya no te deja esperando: al tocar «Firmar V°B°» la ventana se cierra y el V°B° se registra por detrás. Si algo falla, la ventana vuelve a aparecer con el aviso."]]},
  {v:"cs-v108",f:"01/12/2026",it:[["adm","✔ En Reportes puedes marcar varios y tocar «Dar V°B° a seleccionados». La línea con OF, artículo y color ya se ve sin abrir la tarjeta."]]},
  {v:"cs-v107",f:"01/12/2026",it:[[["adm","aud"],"✍ En Reportes, si un reporte no se envió a firma de la supervisora, aparece en rojo «Sin firma de supervisora»."]]},
  {v:"cs-v106",f:"01/12/2026",it:[[["adm","aud"],"📋 En Reportes cada tarjeta muestra la OF, el artículo, el color y el cliente sin tener que abrirla."]]},
