@@ -3233,7 +3233,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v106";
+const APP_VER="cs-v107";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3243,6 +3243,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v107",f:"01/12/2026",it:[[["adm","aud"],"✍ En Reportes, si un reporte no se envió a firma de la supervisora, aparece en rojo «Sin firma de supervisora»."]]},
  {v:"cs-v106",f:"01/12/2026",it:[[["adm","aud"],"📋 En Reportes cada tarjeta muestra la OF, el artículo, el color y el cliente sin tener que abrirla."]]},
  {v:"cs-v105",f:"01/12/2026",it:[[["adm","aud"],"🚀 Guardar reporte y firmar ya no te hace esperar: la app dice «listo» al instante y envía por detrás. Si no hay señal, se envía sola al volver."]]},
  {v:"cs-v104",f:"01/12/2026",it:[[["adm","aud"],"⚡ La app abre al instante: se carga desde la copia guardada en el celular y se actualiza por detrás, sin esperar la señal."]]},
@@ -3565,6 +3566,8 @@ function hiDet(r){try{const f=r.f||{},c=f.c||{},R=[];Object.values(f.t||{}).forE
  const of=col(["of","oc"]),ar=col(["art"]),co=col(["color"]),cl=col(["cli","marca"]);
  const p=[of.length?"OF "+L(of):"",ar.length?"Art. "+L(ar):"",co.length?"Color "+L(co):"",cl.length?L(cl):""].filter(Boolean);
  return p.length?`<div class="m" style="color:var(--fg,inherit);font-weight:600">📋 ${esc(p.join(" · "))}</div>`:""}catch(e){return""}}
+/* ================= v107: si el reporte no se envió a firma, se avisa en la tarjeta */
+{const _fp3=firmaPill;firmaPill=function(r){const h=_fp3.apply(this,arguments),f=r&&r.firmaSup;return(r&&(!f||!f.estado)?`<span class="pill bad">✍ Sin firma de supervisora · no se envió a firma</span> `:"")+h}}
 /* ================= v83: la administradora principal corrige el tipo de una marca de asistencia (con motivo) */
 const ACOR_MOT=["Se equivocó de botón al marcar","Marcó ingreso de jornada en vez de llegada a taller","Marcó llegada a taller en vez de ingreso de jornada","Marcó salida en vez de salida de taller","Marcó llegada en vez de salida de taller","Falla de señal o GPS al marcar","Olvidó marcar a tiempo"];
 function acorTalleres(cur){const L=[...new Set([...document.querySelectorAll("#lTal option")].map(o=>up(o.value||"")).concat(ASD.map(x=>up(x.taller||""))).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es"));if(cur&&!L.includes(up(cur)))L.unshift(up(cur));
