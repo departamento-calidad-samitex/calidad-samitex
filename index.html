@@ -1137,7 +1137,7 @@ function renderHist(){if(S.tab!=="hist")return;const q=NORM($("hiQ").value);
   $("hiList").innerHTML=T.length?T.slice(0,HI_MOD==="all"||HF.ord==="estado"?600:200).map((r,i,A)=>`${HI_MOD==="all"||HF.ord==="estado"?hiHdr(A,i):""}<article class="item${r.rej?" rej":""}${HSEL.has(r.id)?" sel":""}"${(HI_MOD==="all"||HF.ord==="estado")&&!HI_Q&&HCERR.has(hiKey(r))?" hidden":""}>
     ${selOn?`<label class="selck"><input type="checkbox" data-hsel="${esc(r.id)}"${HSEL.has(r.id)?" checked":""}> Seleccionar para borrar</label>`:""}
     <div class="t"><b>${(r.mod||"af")!=="af"?`<span class="pill wait">${esc(MODULOS[r.mod].n)}</span> `:""}${esc((r.mod||"af")==="af"?`OF ${r.of||"—"} · ${r.art||"—"}`:resumen(r))}</b><span class="pill ${r.rej?"bad":"ok"}">${esc(title(r.res||(r.rej?"Rechazado":"Aprobado")))}</span></div>
-    ${(r.mod||"af")!=="af"?`<div class="m">${dmy(r.fecha)}${hRep(r)} · Auditor ${esc(title(r.aud))}</div>`:`<div class="m">${dmy(r.fecha)}${hRep(r)} · ${esc(title(r.tipo||"Aud. final"))} · ${esc(title(r.op))} · ${esc(title(r.cli))} · ${esc(title(r.lin))} · ${esc(title(r.tal||r.proc))}</div>
+    ${(r.mod||"af")!=="af"?`<div class="m">${dmy(r.fecha)}${hRep(r)} · Auditor ${esc(title(r.aud))}</div>${hiDet(r)}`:`<div class="m">${dmy(r.fecha)}${hRep(r)} · ${esc(title(r.tipo||"Aud. final"))} · ${esc(title(r.op))} · ${esc(title(r.cli))} · ${esc(title(r.lin))} · ${esc(title(r.tal||r.proc))}</div>
     <div class="m">Auditor ${esc(title(r.aud))} · lote ${fmt(r.lote)} · muestra ${fmt(r.mue)} · ${fmt(r.may)} may. (≤${r.acM??"—"}) · ${fmt(r.men)} men. (≤${r.acm??"—"})</div>
     ${Object.keys(r.d||{}).length?`<div class="d">${Object.entries(r.d).map(([c,x])=>`${esc(c)} ${esc(title((r.nombres||{})[c]||""))} (${(x.M||0)+(x.m||0)})`).join(" · ")}</div>`:""}`}
     <div class="m">${r.geo?`<a class="pill ok" style="text-decoration:none" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${encodeURIComponent(r.geo.lat+","+r.geo.lng)}">Ver ubicación</a> `:""}${autPill(r)}${r.editado?`<span class="pill wait">corregido${r.corrPor?" por "+esc(title(r.corrPor)):""}</span> `:""}${r.vb?`<span class="pill ok">V°B° ${dt(r.vb)}${r.vbNom?" · "+esc(title(r.vbNom)):""}</span> ${r.vbObs?`<div class="sub" style="width:100%">💬 V°B°: ${esc(r.vbObs)}</div>`:""}`:""}${firmaPill(r)}${(r.fotos||[]).length?`${r.fotos.length} foto${r.fotos.length>1?"s":""}`:""}</div>
@@ -3233,7 +3233,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v105";
+const APP_VER="cs-v106";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3243,6 +3243,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v106",f:"01/12/2026",it:[[["adm","aud"],"📋 En Reportes cada tarjeta muestra la OF, el artículo, el color y el cliente sin tener que abrirla."]]},
  {v:"cs-v105",f:"01/12/2026",it:[[["adm","aud"],"🚀 Guardar reporte y firmar ya no te hace esperar: la app dice «listo» al instante y envía por detrás. Si no hay señal, se envía sola al volver."]]},
  {v:"cs-v104",f:"01/12/2026",it:[[["adm","aud"],"⚡ La app abre al instante: se carga desde la copia guardada en el celular y se actualiza por detrás, sin esperar la señal."]]},
  {v:"cs-v103",f:"01/12/2026",it:[[["adm","aud"],"🔄 La app se actualiza sola en todos los celulares y PC: guarda lo que estás llenando y se recarga cuando no estás escribiendo. No se pierde nada."]]},
@@ -3557,6 +3558,13 @@ let BG=false;
   return _c.call(this,fn,...a)};
  const _sc=setCola;setCola=function(c){_sc.apply(this,arguments);if(navigator.onLine!==false&&c&&c.length)setTimeout(()=>enviarCola(),400)};
 })();
+/* ================= v106: en Reportes se ve OF, artículo y color sin abrir el reporte */
+function hiDet(r){try{const f=r.f||{},c=f.c||{},R=[];Object.values(f.t||{}).forEach(a=>{if(Array.isArray(a))a.forEach(x=>{if(x&&typeof x==="object")R.push(x)})});
+ const col=(ks)=>{const v=[];[c,...R].forEach(o=>ks.forEach(k=>{const x=String(o[k]??"").trim();if(x&&!v.includes(x.toUpperCase()))v.push(x.toUpperCase())}));return v};
+ const L=v=>v.length>4?v.slice(0,4).join(", ")+` +${v.length-4}`:v.join(", ");
+ const of=col(["of","oc"]),ar=col(["art"]),co=col(["color"]),cl=col(["cli","marca"]);
+ const p=[of.length?"OF "+L(of):"",ar.length?"Art. "+L(ar):"",co.length?"Color "+L(co):"",cl.length?L(cl):""].filter(Boolean);
+ return p.length?`<div class="m" style="color:var(--fg,inherit);font-weight:600">📋 ${esc(p.join(" · "))}</div>`:""}catch(e){return""}}
 /* ================= v83: la administradora principal corrige el tipo de una marca de asistencia (con motivo) */
 const ACOR_MOT=["Se equivocó de botón al marcar","Marcó ingreso de jornada en vez de llegada a taller","Marcó llegada a taller en vez de ingreso de jornada","Marcó salida en vez de salida de taller","Marcó llegada en vez de salida de taller","Falla de señal o GPS al marcar","Olvidó marcar a tiempo"];
 function acorTalleres(cur){const L=[...new Set([...document.querySelectorAll("#lTal option")].map(o=>up(o.value||"")).concat(ASD.map(x=>up(x.taller||""))).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es"));if(cur&&!L.includes(up(cur)))L.unshift(up(cur));
