@@ -1,5 +1,5 @@
 /* Calidad Samitex · funciona sin señal: guarda la app en el equipo y la abre desde ahí */
-const VERSION = 'cs-v103';
+const VERSION = 'cs-v104';
 const PROPIOS = ['./', './index.html', './config.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './admin.webmanifest', './icon-adm-192.png', './icon-adm-512.png'];
 const EXTERNOS = ['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js'];
 self.addEventListener('install', e => {
@@ -16,9 +16,9 @@ self.addEventListener('fetch', e => {
   if (r.method !== 'GET') return;                                   // los envíos al servidor nunca se guardan
   const u = new URL(r.url);
   if (u.hostname.endsWith('script.google.com') || u.hostname.endsWith('googleusercontent.com')) return;
-  if (r.mode === 'navigate') {                                       // la página: primero la red, si no hay señal la copia guardada
-    e.respondWith(fetch(r).then(res => { const cp = res.clone(); caches.open(VERSION).then(c => c.put('./index.html', cp)); return res; })
-      .catch(() => caches.match('./index.html')));
+  if (r.mode === 'navigate') {                                       // v104: la página se abre al instante desde la copia guardada y se actualiza en segundo plano
+    const net = fetch(r).then(res => { if (res && res.ok) { const cp = res.clone(); caches.open(VERSION).then(c => c.put('./index.html', cp)); } return res; });
+    e.respondWith(caches.match('./index.html').then(hit => { if (hit) { e.waitUntil(net.catch(() => {})); return hit; } return net.catch(() => hit); }));
     return;
   }
   e.respondWith(caches.match(r).then(hit => {                          // archivos: copia guardada y se actualiza en segundo plano
