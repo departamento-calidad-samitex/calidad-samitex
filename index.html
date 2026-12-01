@@ -3233,7 +3233,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v109";
+const APP_VER="cs-v110";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3243,6 +3243,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v110",f:"01/12/2026",it:[[["adm","aud"],"✍ La firma de supervisora solo se pide en Auditoría Final y Auditoría de Proceso. 📋 En Primera Muestra (O/C) y en cada fila de Segundas (O/C), el programa de costura llena solo artículo, color, marca y descripción."]]},
  {v:"cs-v109",f:"01/12/2026",it:[[["adm","aud"],"✔ Dar V°B° ya no te deja esperando: al tocar «Firmar V°B°» la ventana se cierra y el V°B° se registra por detrás. Si algo falla, la ventana vuelve a aparecer con el aviso."]]},
  {v:"cs-v108",f:"01/12/2026",it:[["adm","✔ En Reportes puedes marcar varios y tocar «Dar V°B° a seleccionados». La línea con OF, artículo y color ya se ve sin abrir la tarjeta."]]},
  {v:"cs-v107",f:"01/12/2026",it:[[["adm","aud"],"✍ En Reportes, si un reporte no se envió a firma de la supervisora, aparece en rojo «Sin firma de supervisora»."]]},
@@ -3582,6 +3583,20 @@ function hiDet(r){try{const f=r.f||{},c=f.c||{},R=[];Object.values(f.t||{}).forE
     const pdf=await pdfDe({...r,vb:Date.now()},im);const x=await apiX("adminVB",r.id,pdf);if(x&&x.ok){ok++;HSEL.delete(r.id)}else mal.push(x&&x.msg||"error")}
    catch(e){mal.push(String(e&&e.message||e))}}
   delete b.dataset.run;toast(`✔ V°B° registrado en ${ok} reporte${ok===1?"":"s"}`+(mal.length?` · ${mal.length} no se pudo: ${mal[0]}`:""));if(m)m.textContent="";cargarHist()};
+})();
+/* ================= v110: firma de supervisora solo en Auditoría Final y Proceso · el programa de costura también llena Primera Muestra y Segundas */
+const FIRMA_MODS=["af","proceso"];
+{const _fp4=firmaPill;firmaPill=function(r){let h=_fp4.apply(this,arguments);if(r&&!FIRMA_MODS.includes(r.mod||"af"))h=h.replace(/<span class="pill bad">✍ Sin firma de supervisora[^<]*<\/span> /,"");return h}}
+{const _fb=firmaBtn;firmaBtn=function(r){return r&&!FIRMA_MODS.includes(r.mod||"af")?"":_fb.apply(this,arguments)}}
+(function(){let T=null;
+ const llenaFila=(el)=>{const x=progBuscar(el.value);if(!x)return;const row=el.closest(".mrow")||el.parentElement.parentElement;if(!row)return;
+  const val={art:x.a,marca:x.c,color:x.co,desc:x.m};let n=0;
+  for(const k in val){const i=row.querySelector(`[data-tk="${el.dataset.tk}"][data-r="${el.dataset.r}"][data-k="${k}"]`);if(i&&val[k]&&!String(i.value||"").trim()){i.value=String(val[k]);i.dispatchEvent(new Event("input",{bubbles:true}));n++}}
+  if(n)toast(`Datos de la O/C ${x.f||x.k} cargados del programa (${n})`)};
+ const esMue=t=>t&&t.dataset&&t.dataset.c==="oc"&&S.mf&&S.mf.mod==="muestra"&&t.closest("#mfBody");
+ const esSeg=t=>t&&t.dataset&&t.dataset.k==="oc"&&t.dataset.tk==="sg"&&t.closest("#mfBody");
+ document.addEventListener("input",e=>{const t=e.target;if(!esMue(t)&&!esSeg(t))return;clearTimeout(T);T=setTimeout(()=>{if(prgKey(t.value).length<4)return;if(esMue(t))progAplicar(t,false);else llenaFila(t)},700)});
+ document.addEventListener("change",e=>{const t=e.target;if(esMue(t))progAplicar(t,false);else if(esSeg(t))llenaFila(t)});
 })();
 /* ================= v83: la administradora principal corrige el tipo de una marca de asistencia (con motivo) */
 const ACOR_MOT=["Se equivocó de botón al marcar","Marcó ingreso de jornada en vez de llegada a taller","Marcó llegada a taller en vez de ingreso de jornada","Marcó salida en vez de salida de taller","Marcó llegada en vez de salida de taller","Falla de señal o GPS al marcar","Olvidó marcar a tiempo"];
