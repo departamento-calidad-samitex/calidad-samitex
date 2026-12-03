@@ -1,0 +1,140 @@
+# Calidad Samitex — Documentación técnica
+
+App web instalable (PWA) del Departamento de Calidad de Samitex S.A. para registrar, firmar y conservar los reportes de calidad que antes se llenaban en papel.
+
+- **App publicada:** https://departamento-calidad-samitex.github.io/calidad-samitex/
+- **Acceso de administradoras:** misma dirección con `?admin` (no compartir).
+- **Autora:** Karina Uscubilca Aguilar · Departamento de Calidad Samitex.
+- **Versión actual de la app:** ver `APP_VER` en `index.html` (al 03/12/2026: `cs-v111`).
+
+---
+
+## 1. Arquitectura
+
+La app tiene tres partes, todas en la nube:
+
+| Parte | Dónde vive | Qué hace |
+|---|---|---|
+| **Cliente (esta app)** | Este repositorio, publicado con GitHub Pages | Pantallas, formularios, armado del PDF en el celular, funcionamiento sin señal |
+| **Servidor** | Google Apps Script, proyecto «Auditoría Final» (`Código.gs`), publicado como Aplicación web | Guarda reportes, fotos, firmas y PDF; usuarios, permisos, V°B°, correos |
+| **Datos** | Google Drive de la cuenta dueña del script | Hoja «Auditoría Final · Samitex · Datos» y carpetas PDF, Fotos y Firmas |
+
+El cliente llama al servidor con la URL que está en `config.js` (`window.AF_API`).
+
+> El código del servidor **no** está en este repositorio porque el repositorio es público. Se edita en script.google.com.
+
+---
+
+## 2. Archivos del repositorio
+
+| Archivo | Para qué sirve |
+|---|---|
+| `index.html` | **Toda la app** en un solo archivo: estilos, pantallas, los 7 formatos, PDF, firmas, reportes, tablero, asistencia, equipo |
+| `sw.js` | Service worker: guarda la app en el equipo, la abre al instante y funciona sin señal. La constante `VERSION` debe coincidir con `APP_VER` |
+| `config.js` | URL del servidor de Apps Script |
+| `manifest.webmanifest` / `admin.webmanifest` | Instalación como app (auditoras / administradoras) |
+| `icon-*.png` | Íconos de la app |
+| `Reporte.html` | Vista suelta de reporte (versión anterior) |
+
+---
+
+## 3. Formatos (módulos)
+
+Definidos en `const MODULOS` y `const FORMS` dentro de `index.html`.
+
+| Clave | Formato | Código | Firma de supervisora | Llenado automático desde el programa de costura |
+|---|---|---|---|---|
+| `af` | Auditoría Final | SA-AC-PR-05.01 | Sí | OF → cliente, artículo, color, descripción, línea |
+| `proceso` | Auditoría de Proceso | SA-AC-PR-07.01 | Sí | OF → cliente, artículo, color, descripción, línea (Pantalones, Sacos, Camisas, Reproceso, Acabado) |
+| `corte` | Auditoría de Corte (camisería / sacos, sacón, blazer, chaleco / pantalón y falda) | SA-AC-PR-03.01 / .02 / .03 | No (valida Gerencia de Producción) | O.F/OC → cliente, artículo, color, descripción |
+| `segundas` | Reporte de Segundas | SA-AC-PR.02.01 | No | O/C de cada fila → artículo, marca, color |
+| `muestra` | Primera Muestra | SA-AC-PR-08.01 | No | O/C → cliente, artículo, color, descripción |
+| `telas` | Auditoría de Telas | SA-AC-PR-01.01 | No | — (la O/C es del material) |
+| `avios` | Auditoría de Avíos | SA-AC-PR-002.02 | No | — (la O/C es del material) |
+
+Todos los PDF llevan el encabezado estándar: Elaborado por Karina Uscubilca · Revisado por Maribel Ludeña · Aprobado por José Luis Rodríguez.
+
+---
+
+## 4. Roles
+
+| Rol | Ingreso | Qué puede hacer |
+|---|---|---|
+| Auditora | DNI + contraseña (luego PIN o huella) | Llena formatos según su permiso por formato, marca asistencia, envía a firma |
+| Supervisora de producción | PIN | Firma o devuelve sus hojas (Final y Proceso) |
+| Jefatura de Planta | PIN | V°B° de planta |
+| Gerencia de Producción | PIN | Valida Auditoría de Corte |
+| Jefatura de Calidad | DNI + contraseña | Ve todo y da V°B° de Calidad |
+| Invitado / Almacén | PIN | Solo ve y descarga PDF según permisos |
+| Administradora | Código de administradora (`?admin`) | Usuarios, roles, clientes, programa de costura, reportes, V°B° |
+| Administradora principal | Código propio | Además: corregir, eliminar, V°B° múltiple, agregar administradoras |
+
+Permisos por formato: `E` ingreso, `L` visualizador, `LE` ambos (columna PERMISOS de la hoja AUDITORES).
+
+---
+
+## 5. Flujo de un reporte
+
+1. La auditora llena el formato. El borrador se guarda en el equipo mientras trabaja.
+2. Al tocar **Guardar reporte**, el celular arma el PDF y lo deja en cola; la app dice «listo» y envía por detrás (`v105`). Sin señal, se envía solo al volver.
+3. El servidor guarda la fila en REPORTES y en la hoja del formato, el PDF en Drive, y pone el correo en cola (se envía cada 5 min con el activador `correoCola`).
+4. Final y Proceso: **Enviar a firma** → la supervisora firma o devuelve. Si la responsable firmó en el recuadro del formato al llenarlo, cuenta como firmado (`v111`).
+5. Jefatura de Calidad o la administradora principal da el **V°B°** (uno por uno o varios a la vez). Cada firma rehace el PDF.
+
+---
+
+## 6. Cómo está organizado `index.html`
+
+- Primero va la base de la app (estado `S`, funciones `call`/`apiX`, formularios, PDF).
+- Cada mejora posterior se agregó como **un bloque marcado** con un comentario `/* ================= vNN: descripción */`. Los bloques nuevos se insertan antes del marcador `/* ================= v83: la administradora principal corrige`.
+- La mayoría de los bloques **envuelven** una función existente (por ejemplo `firmaPill`, `renderMF`, `call`) en lugar de reescribirla.
+- `const NOVEDADES=[...]` lista los cambios de cada versión que ven las usuarias.
+
+Bloques recientes importantes:
+
+| Versión | Cambio |
+|---|---|
+| v98 | **Sincronización con Excel de la PC en pausa** (dañaba los archivos; no reactivar sin rediseño) |
+| v99 | Campos de fecha: se puede escribir el año completo |
+| v100 | Programa de costura guardado en el equipo (localStorage + IndexedDB) |
+| v101 | Línea en Proceso como lista de 5 opciones |
+| v103 | Actualización automática sin perder datos |
+| v104 | La app abre al instante desde la copia guardada |
+| v105 | Guardar y firmar sin esperar (envío en segundo plano) |
+| v106 | OF, artículo y color visibles en Reportes |
+| v107 / v110 / v111 | Avisos de firma de supervisora (solo Final y Proceso; firma en el recuadro cuenta) |
+| v108 / v109 | V°B° múltiple y V°B° sin dejar esperando |
+
+---
+
+## 7. Cómo publicar un cambio
+
+**App (cliente):**
+1. Editar `index.html` (subir `APP_VER` y agregar la entrada en `NOVEDADES`).
+2. Editar `sw.js`: misma versión en `const VERSION = 'cs-vNN'`.
+3. Commit en `main`. GitHub Pages publica en 1–2 minutos y la app de cada equipo se actualiza sola.
+
+**Servidor:**
+1. Editar `Código.gs` en script.google.com y guardar.
+2. Implementar → Administrar las implementaciones → editar → **Nueva versión** → Implementar. Sin esto los cambios no llegan a la app.
+3. Toda función nueva que la app llame debe agregarse a la lista `API`.
+
+---
+
+## 8. Reglas que no se deben romper
+
+- No escribir sobre archivos Excel de las usuarias (el incidente de v95 dejó archivos en 0 KB).
+- No guardar PIN, contraseñas ni códigos en documentos ni en el repositorio.
+- No compartir el link ni el código de administradoras.
+- El modo prueba no debe enviar nada real.
+- Una firma guardada solo la usa su dueña.
+- Listas y opciones como desplegables.
+- Cada versión nueva actualiza `APP_VER`, `NOVEDADES` y `sw.js`.
+
+---
+
+## 9. Pendientes sugeridos
+
+- Separar `index.html` en un archivo por módulo (requiere plan y pruebas, la app está en uso diario).
+- Rediseñar la sincronización con Excel sin reescribir archivos de las usuarias.
+- Evaluar si el repositorio debe ser privado (ojo: GitHub Pages gratuito no publica repos privados).
