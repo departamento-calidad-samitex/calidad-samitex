@@ -3824,8 +3824,27 @@ const cEscXml=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>
 /* Quitar caracteres de control (excepto tab, newline, carriage return) */
 const cLimpiar=s=>String(s).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,"");
 
+/* --- Detectar convención de cada columna: texto o numérico (mirando las últimas ~50 filas con valor) --- */
+function cDetectarConv(filasBloques,ss,colIni,colFin,filaIni,filaUltDato){
+  const conv={};/* colLetra → {tipo:"texto"|"num", s:"estilo"} */
+  for(let c=colIni;c<=colFin;c++){
+    const cl=cNumCol(c);let nTxt=0,nNum=0,sNum="",sTxt="";
+    /* Recorrer hacia atrás hasta encontrar 50 celdas con valor */
+    for(let r=filaUltDato;r>filaIni&&(nTxt+nNum)<50;r--){
+      const rx=filasBloques[r];if(!rx)continue;
+      const cm=rx.match(new RegExp('<c\\s+r="'+cl+r+'"([^>]*?)(?:/>|>([\\s\\S]*?)</c>)'));
+      if(!cm)continue;const cell=cm[0];
+      if(!/<v>/.test(cell)&&!/<is>/.test(cell))continue;/* celda sin valor */
+      const tM=cell.match(/\bt="([^"]*)"/),t=tM?tM[1]:"";
+      const sM=cell.match(/\bs="(\d+)"/),st=sM?sM[1]:"";
+      if(t==="s"||t==="inlineStr"||t==="str"){nTxt++;if(!sTxt)sTxt=st}
+      else{nNum++;if(!sNum)sNum=st}}
+    /* Si la mayoría de las últimas filas son texto, escribir texto */
+    conv[cl]={tipo:nTxt>nNum?"texto":"num",s:nTxt>nNum?sTxt:sNum}}
+  return conv}
+
 /* --- Generar el XML de una celda nueva --- */
-function cCeldaXml(col,fila,valor,formulaInfo,estiloCol){
+function cCeldaXml(col,fila,valor,formulaInfo,estiloCol,colConv){
   const ref=col+fila;
   /* Si hay fórmula para esta columna, ajustarla */
   if(formulaInfo&&formulaInfo[col]){
@@ -3835,18 +3854,20 @@ function cCeldaXml(col,fila,valor,formulaInfo,estiloCol){
   /* Valor normal (inlineStr no ejecuta fórmulas: manual 7.3 se cumple sin prefijo) */
   const v=cLimpiar(String(valor==null?"":valor));
   if(v==="")return`<c r="${ref}"/>`;
-  /* ¿Es número? */
+  const cv=colConv&&colConv[col];
+  const sAttr=estiloCol[col]?` s="${estiloCol[col]}"`:(cv&&cv.s?` s="${cv.s}"`:"");
+  /* Convención de la columna: si las filas existentes guardan texto, escribir texto */
+  if(cv&&cv.tipo==="texto"){
+    return`<c r="${ref}" t="inlineStr"${sAttr}><is><t${/^\s|\s$/.test(v)?' xml:space="preserve"':""}>${cEscXml(v)}</t></is></c>`}
+  /* Convención numérica: si parece número, escribir número */
   if(/^-?\d+(\.\d+)?$/.test(v)&&v.length<15&&!/^0\d/.test(v)){
-    const sAttr=estiloCol[col]?` s="${estiloCol[col]}"`:"";
     return`<c r="${ref}"${sAttr}><v>${v}</v></c>`}
-  /* Es fecha dd/mm/aaaa? → escribir como serial con estilo de fecha */
-  const dm=v.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
-  if(dm){
+  /* Es fecha dd/mm/aaaa y la convención es numérica? → serial */
+  const dm=v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if(dm&&(!cv||cv.tipo==="num")){
     const serial=cFechaSerial(Number(dm[1]),Number(dm[2]),Number(dm[3]));
-    const sAttr=estiloCol[col]?` s="${estiloCol[col]}"`:"";
     return`<c r="${ref}"${sAttr}><v>${serial}</v></c>`}
-  /* Texto → inlineStr (no toca sharedStrings) */
-  const sAttr=estiloCol[col]?` s="${estiloCol[col]}"`:"";
+  /* Texto → inlineStr */
   return`<c r="${ref}" t="inlineStr"${sAttr}><is><t${/^\s|\s$/.test(v)?' xml:space="preserve"':""}>${cEscXml(v)}</t></is></c>`}
 
 /* --- Construir la firma de clave natural de una fila del servidor --- */
@@ -3955,7 +3976,7 @@ async function completarLibroExcel(archivo,formato){
   /* Verificar si tiene columna ID APP */
   const colIdApp=colMap["ID APP"]||colMap["IDAPP"]||null;
 
-  /* --- Extraer estilos y fórmulas de la última fila de datos --- */
+  /* --- Extraer estilos, fórmulas y convención (texto vs numérico) de las filas existentes --- */
   const ultimaFilaXml=filasBloques[filaUltDato];
   const formulas=ultimaFilaXml?cFormulasUltimaFila(ultimaFilaXml):{};
   /* Estilos: extraer s="N" de cada celda de la última fila */
@@ -3965,6 +3986,8 @@ async function completarLibroExcel(archivo,formato){
     while((sx=sRe.exec(ultimaFilaXml))!==null){
       const sM=sx[2].match(/\bs="(\d+)"/);
       if(sM)estiloCol[sx[1]]=sM[1]}}
+  /* Convención de cada columna (últimas ~50 filas con valor): texto o numérico */
+  const colConv=cDetectarConv(filasBloques,ss,colIni,colFin,filaDatos,filaUltDato);
 
   /* --- Leer las filas existentes del libro y construir el mapa de claves --- */
   const libClaves=[];/* [{clave, tieneId, idApp}] */
@@ -4063,7 +4086,7 @@ async function completarLibroExcel(archivo,formato){
     let refMatch;
     while((refMatch=refPat.exec(contenido))!==null){
       const filaRef=Number(refMatch[1]);
-      if(filaRef>=filaTotales&&filaRef<=filaTotales+20){
+      if(filaRef>=primeraFilaNueva&&filaRef<=primeraFilaNueva+20){
         /* Referencias a la zona que se va a mover — no abortamos, solo avisamos */
         avisos.push("Hay referencias externas a la fila "+filaRef+" de «"+hoja.name+"» en "+path.split("/").pop()+". Puede que necesites actualizar manualmente las tablas dinámicas.");
         break}}}
@@ -4083,7 +4106,7 @@ async function completarLibroExcel(archivo,formato){
       const colLetra=cNumCol(c);
       /* Si es columna de fórmula, poner la fórmula ajustada */
       if(colsFormula.has(colLetra)){
-        celdas.push(cCeldaXml(colLetra,filaNum,null,formulas,estiloCol));
+        celdas.push(cCeldaXml(colLetra,filaNum,null,formulas,estiloCol,colConv));
         continue}
       /* Buscar el valor del servidor para esta columna */
       let val="";
@@ -4091,7 +4114,7 @@ async function completarLibroExcel(archivo,formato){
         if(cl===c){val=fila[Number(si)];break}}
       /* ID APP: poner el del servidor */
       if(c===colIdApp&&idSrv)val=idSrv;
-      celdas.push(cCeldaXml(colLetra,filaNum,val,null,estiloCol))}
+      celdas.push(cCeldaXml(colLetra,filaNum,val,null,estiloCol,colConv))}
 
     /* Rastrear rango de fechas (comparar como aaaa/mm/dd para orden correcto) */
     const colFecha=colMap["FECHA"];
@@ -4106,57 +4129,53 @@ async function completarLibroExcel(archivo,formato){
         if(fvOrd&&(!fechaMin||fvOrd<minOrd))fechaMin=fv;
         if(fvOrd&&(!fechaMax||fvOrd>maxOrd))fechaMax=fv}}
 
-    /* spans: igual que la cabecera */
+    /* Copiar atributos de fila del modelo (última fila de datos): spans, x14ac:dyDescent, etc. */
     const spansM=cabRow.match(/spans="([^"]*)"/);
     const spansAttr=spansM?` spans="${spansM[1]}"`:"";
-    nuevasXml.push(`<row r="${filaNum}"${spansAttr} x14ac:dyDescent="0.3">${celdas.join("")}</row>`)});
+    const dyM=ultimaFilaXml&&ultimaFilaXml.match(/x14ac:dyDescent="([^"]*)"/);
+    const dyAttr=dyM?` x14ac:dyDescent="${dyM[1]}"`:"";
+    nuevasXml.push(`<row r="${filaNum}"${spansAttr}${dyAttr}>${celdas.join("")}</row>`)});
 
-  /* --- Renumerar la fila de totales y las filas sueltas que estén después --- */
+  /* --- Renumerar filas posteriores y insertar las nuevas --- */
   const desplazamiento=N;
   /* replace seguro: no interpreta $& ni $` en el reemplazo (los datos pueden tenerlos) */
   const sRepl=(hay,viejo,nuevo)=>{const i=hay.indexOf(viejo);return i<0?hay:hay.slice(0,i)+nuevo+hay.slice(i+viejo.length)};
   let sheetMod=sheetXml;
 
-  /* 1) Insertar las filas nuevas antes de la fila de totales (o al final de sheetData) */
-  const puntoInsercion=filaTotales
-    ?`<row r="${filaTotales}"`
-    :`</sheetData>`;
-
-  const bloqueNuevo=nuevasXml.join("");
-  if(filaTotales){
-    /* Renumerar totales y filas posteriores */
-    /* Primero recolectar todas las filas >= filaTotales */
-    const filasAMover=[];
-    for(const[rStr]of Object.entries(filasBloques)){
-      const rn=Number(rStr);
-      if(rn>=filaTotales)filasAMover.push(rn)}
-    filasAMover.sort((a,b)=>b-a);/* de mayor a menor para no pisar */
-
-    for(const rn of filasAMover){
-      const nuevoR=rn+desplazamiento;
-      const original=filasBloques[rn];
-      /* Reemplazar r="NUMERO" en la fila y en las celdas */
-      let renumerada=original.replace(/(<row\s+r=")(\d+)(")/,`$1${nuevoR}$3`);
-      renumerada=renumerada.replace(/<c\s+r="([A-Z]+)\d+"/g,(m,col)=>`<c r="${col}${nuevoR}"`);
-      /* Renumerar fórmulas dentro de la fila de totales que referencien la propia fila */
-      if(rn===filaTotales){
-        renumerada=renumerada.replace(/<f>([\s\S]*?)<\/f>/g,(m,f)=>{
-          return"<f>"+f.replace(/([A-Z]+)(\d+)/g,(mm,c,r)=>{
-            if(Number(r)===rn)return c+(rn+desplazamiento);
-            return mm})+"</f>"})}
-      sheetMod=sRepl(sheetMod,original,renumerada)}
-
-    sheetMod=sRepl(sheetMod,`<row r="${filaTotales+desplazamiento}"`,bloqueNuevo+`<row r="${filaTotales+desplazamiento}"`)}
-  else{
-    sheetMod=sRepl(sheetMod,"</sheetData>",bloqueNuevo+"</sheetData>")}
-
-  /* 2) Actualizar dimension ref */
-  const nuevaUltimaFila=filaTotales?(filaTotales+desplazamiento):primeraFilaNueva+N-1;
-  /* Buscar la fila más alta entre totales desplazados y filas sueltas */
-  let maxFila=nuevaUltimaFila;
+  /* Recolectar TODAS las filas que deben moverse (>= primeraFilaNueva):
+     con totales: fila de totales y posteriores; sin totales: filas sueltas posteriores a la tabla */
+  const filasAMover=[];
   for(const rStr of Object.keys(filasBloques)){
     const rn=Number(rStr);
-    if(rn>=filaTotales)maxFila=Math.max(maxFila,rn+desplazamiento)}
+    if(rn>=primeraFilaNueva)filasAMover.push(rn)}
+  filasAMover.sort((a,b)=>b-a);/* de mayor a menor para no pisar */
+
+  /* Renumerar cada fila: desplazar r y las referencias de celda */
+  for(const rn of filasAMover){
+    const nuevoR=rn+desplazamiento;
+    const original=filasBloques[rn];
+    let renumerada=original.replace(/(<row\s+r=")(\d+)(")/,`$1${nuevoR}$3`);
+    renumerada=renumerada.replace(/<c\s+r="([A-Z]+)\d+"/g,(m,col)=>`<c r="${col}${nuevoR}"`);
+    /* Renumerar fórmulas dentro de la fila de totales que referencien la propia fila */
+    if(filaTotales&&rn===filaTotales){
+      renumerada=renumerada.replace(/<f>([\s\S]*?)<\/f>/g,(m,f)=>{
+        return"<f>"+f.replace(/([A-Z]+)(\d+)/g,(mm,c,r)=>{
+          if(Number(r)===rn)return c+(rn+desplazamiento);
+          return mm})+"</f>"})}
+    sheetMod=sRepl(sheetMod,original,renumerada)}
+
+  /* Insertar las filas nuevas: antes de la primera fila desplazada (que ahora tiene r=primeraFilaNueva+N) */
+  const bloqueNuevo=nuevasXml.join("");
+  if(filasAMover.length){
+    const menorMovida=Math.min(...filasAMover);
+    sheetMod=sRepl(sheetMod,`<row r="${menorMovida+desplazamiento}"`,bloqueNuevo+`<row r="${menorMovida+desplazamiento}"`)}
+  else{
+    /* No hay filas posteriores: insertar antes de </sheetData> */
+    sheetMod=sRepl(sheetMod,"</sheetData>",bloqueNuevo+"</sheetData>")}
+
+  /* Actualizar dimension ref */
+  let maxFila=primeraFilaNueva+N-1;
+  for(const rn of filasAMover)maxFila=Math.max(maxFila,rn+desplazamiento);
   const dimRe=/<dimension\s+ref="([^"]*)"\s*\/>/;
   const dimM=sheetMod.match(dimRe);
   if(dimM){
@@ -4281,13 +4300,17 @@ async function completarLibroExcel(archivo,formato){
   const progreso=$("pcProgreso"),progMsg=$("pcProgMsg");
   const resultado=$("pcResultado"),resumen=$("pcResumen");
 
-  selFmt.onchange=()=>{
-    btnElegir.disabled=!selFmt.value;
+  /* Función para restaurar el estado inicial del botón */
+  const pcReset=()=>{
     pcBlob=null;pcNombre="";pcArchivo=null;
+    btnElegir.textContent="Elegir Excel";btnElegir.className="btn ghost sm";
+    btnElegir.onclick=()=>inputArch.click();
+    btnElegir.disabled=!selFmt.value;
     $("pcArchNom").textContent="Ninguno elegido";
     resultado.hidden=true;progreso.hidden=true;
-    $("pcMsg").textContent=""};
+    $("pcMsg").textContent="";inputArch.value=""};
 
+  selFmt.onchange=pcReset;
   btnElegir.onclick=()=>inputArch.click();
 
   inputArch.onchange=async()=>{
@@ -4310,7 +4333,6 @@ async function completarLibroExcel(archivo,formato){
       const res=await completarLibroExcel(f,fmt);
       progreso.hidden=true;
       if(!res.blob){
-        /* No hay nada que agregar */
         const r=res.resumen;
         resumen.innerHTML=`<b>✔ El libro ya está completo.</b><br>Filas en el libro: ${r.yaEstaban}. No se encontraron reportes faltantes.`
           +(r.avisos.length?"<br><small>"+r.avisos.map(a=>"⚠ "+esc(a)).join("<br>")+"</small>":"");
@@ -4318,6 +4340,8 @@ async function completarLibroExcel(archivo,formato){
         resultado.hidden=false;
         $("pcDescargar").hidden=true;
         $("pcOtro").hidden=false;
+        btnElegir.disabled=true;btnElegir.hidden=true;
+        selFmt.disabled=false;
         return}
       pcBlob=res.blob;pcNombre=res.nombre;
       const r=res.resumen;
@@ -4328,15 +4352,17 @@ async function completarLibroExcel(archivo,formato){
         +(r.avisos.length?"<br><small>"+r.avisos.map(a=>"⚠ "+esc(a)).join("<br>")+"</small>":"");
       resumen.className="note ok";
       resultado.hidden=false;
+      /* Transformar el botón Elegir en Descargar */
+      btnElegir.hidden=true;
       $("pcDescargar").hidden=false;
-      $("pcOtro").hidden=false}
+      $("pcOtro").hidden=false;
+      selFmt.disabled=false}
     catch(e){
       progreso.hidden=true;
       $("pcMsg").textContent="⚠ "+String(e&&e.message||e);
-      toast("No se pudo completar el Excel.")}
-    finally{
-      btnElegir.disabled=!selFmt.value;selFmt.disabled=false;
-      inputArch.value=""}};
+      toast("No se pudo completar el Excel.");
+      btnElegir.disabled=!selFmt.value;selFmt.disabled=false}
+    finally{inputArch.value=""}};
 
   $("pcDescargar").onclick=()=>{
     if(!pcBlob)return;
@@ -4347,10 +4373,8 @@ async function completarLibroExcel(archivo,formato){
     toast("⬇ Descargando "+pcNombre)};
 
   $("pcOtro").onclick=()=>{
-    pcBlob=null;pcNombre="";pcArchivo=null;
-    $("pcArchNom").textContent="Ninguno elegido";
-    resultado.hidden=true;$("pcMsg").textContent="";
-    inputArch.value=""}})();
+    btnElegir.hidden=false;
+    pcReset()}})();
 
 /* v115: pcCargar — mostrar la tarjeta nueva sin necesidad de PC_OK (funciona en cualquier navegador) */
 pcCargar=async function(){const c=$("pcCard");if(!c)return;
