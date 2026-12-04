@@ -3233,7 +3233,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v111";
+const APP_VER="cs-v114";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3243,6 +3243,8 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v114",f:"04/12/2026",it:[[["adm","aud"],"🛟 Los reportes ya no dependen del poco espacio del navegador: quedan guardados aparte y, si algo falla, la app avisa en vez de decir «listo»."]]},
+ {v:"cs-v112",f:"04/12/2026",it:[["adm","⬇ Nueva tarjeta «Descargar datos para Excel» en Inicio: baja un CSV por formato (o todos) con todos los reportes. No modifica ningún archivo de tu PC."]]},
  {v:"cs-v111",f:"03/12/2026",it:[[["adm","aud"],"✔ Si la supervisora o el responsable firmó en el recuadro del formato (Planta / Taller) al momento de la auditoría, el reporte sale como «Firmado en el formato» y ya no pide enviarlo a firma."]]},
  {v:"cs-v110",f:"01/12/2026",it:[[["adm","aud"],"✍ La firma de supervisora solo se pide en Auditoría Final y Auditoría de Proceso. 📋 En Primera Muestra (O/C) y en cada fila de Segundas (O/C), el programa de costura llena solo artículo, color, marca y descripción."]]},
  {v:"cs-v109",f:"01/12/2026",it:[[["adm","aud"],"✔ Dar V°B° ya no te deja esperando: al tocar «Firmar V°B°» la ventana se cierra y el V°B° se registra por detrás. Si algo falla, la ventana vuelve a aparecer con el aviso."]]},
@@ -3603,6 +3605,75 @@ const FIRMA_MODS=["af","proceso"];
 {const firmoEnFormato=r=>{const f=r&&r.firmaSup;return !!(r&&r.firmaT&&(!f||!f.estado))};
  const _fp5=firmaPill;firmaPill=function(r){let h=_fp5.apply(this,arguments);if(firmoEnFormato(r)){h=h.replace(/<span class="pill bad">✍ Sin firma de supervisora[^<]*<\/span> /,"");h=`<span class="pill ok">✔ Firmado en el formato${r.talResp?" · "+esc(title(r.talResp)):""}</span> `+h}return h};
  const _fb2=firmaBtn;firmaBtn=function(r){return firmoEnFormato(r)?"":_fb2.apply(this,arguments)}}
+/* ================= v112: descargar los datos para Excel (sin escribir en los archivos de la PC) */
+{const expEsc=v=>{let s=v==null?"":String(v);if(/^[=+\-@\t\r]/.test(s)&&!/^-?\d+([.,]\d+)?$/.test(s))s="'"+s;return /[;"\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+ const expCsv=f=>"\ufeff"+f.map(r=>(Array.isArray(r)?r:[r]).map(expEsc).join(";")).join("\r\n");
+ const expNom=k=>{const d=new Date(),p=n=>String(n).padStart(2,"0");return "CALIDAD_"+k.replace(/\s+/g,"_")+"_"+d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+".csv"};
+ const expBaja=(n,t)=>{const u=URL.createObjectURL(new Blob([t],{type:"text/csv;charset=utf-8"})),a=document.createElement("a");a.href=u;a.download=n;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1500)};
+ const expSt=t=>{const p=$("expCard")&&$("expCard").querySelector("p.sub[data-exst]");if(p)p.textContent=t};
+ async function expBajar(claves){const bs=$("expCard").querySelectorAll("button");bs.forEach(b=>b.disabled=true);
+  try{expSt("Trayendo los datos…");const r=await admin("adminExcelHojas");if(!r||!r.ok){expSt((r&&r.msg)||"No se pudieron traer los datos.");return}
+   const h=r.hojas||{};let tot=0,n=0;
+   for(const k of claves){const f=h[k];if(!Array.isArray(f)||!f.length)continue;const filas=Math.max(0,f.length-1);expBaja(expNom(k),expCsv(f));tot+=filas;n++;expSt("Listo: "+k+", "+filas+" filas");if(claves.length>1)await new Promise(ok=>setTimeout(ok,400))}
+   expSt(n?(n>1?"Listo: "+n+" archivos, "+tot+" filas en total":"Listo: "+tot+" filas"):"No hay datos para descargar.");if(n)toast("Descarga lista")
+  }catch(e){expSt((e&&e.message)||"No se pudo descargar.")}finally{bs.forEach(b=>b.disabled=false)}}
+ function expCardRender(){if(S.tab!=="home")return;let c=$("expCard");if(!S.admin||S.prueba){if(c)c.remove();return}
+  if(c)return;const ref=$("pcCard")||$("corHCard");if(!ref)return;
+  ref.insertAdjacentHTML("afterend",`<div class="card" id="expCard"><div class="hd"><h3>⬇ Descargar datos para Excel</h3></div>
+<p class="sub" style="margin:0 0 6px">Descarga un archivo CSV por formato con todos los reportes, para abrirlo o conectarlo desde Excel. <b>No modifica ningún archivo de tu PC.</b></p>
+<div class="row" style="flex-wrap:wrap;gap:6px">${PCX.map(x=>`<button class="btn ghost sm" data-expk="${x[0]}">${x[1]}</button>`).join("")}<button class="btn sm" data-expk="*">Descargar todos</button></div>
+<p class="sub" data-exst style="margin:6px 0 0"></p></div>`);
+  $("expCard").addEventListener("click",e=>{const b=e.target.closest("[data-expk]");if(!b)return;const k=b.dataset.expk;expBajar(k==="*"?PCX.map(x=>x[0]):[k])})}
+ const _rhE=renderHome;renderHome=function(){_rhE.apply(this,arguments);try{expCardRender()}catch(e){}}}
+/* ================= v114: al celular deja de faltarle espacio
+   - la cola de reportes vive en IndexedDB, no en localStorage (en iPhone tope ~5 MB)
+   - el programa de costura sale de localStorage: v100 ya lo guarda en IndexedDB
+   - si aun asi no se pudiera guardar, la app avisa y NO borra lo que llenaste */
+let COLA_FALLO=false;
+(function(){
+ const DB="cs_cola_db";
+ const idb=(m,v)=>new Promise(r=>{try{const q=indexedDB.open(DB,1);q.onupgradeneeded=()=>q.result.createObjectStore("k");q.onerror=()=>r(null);
+   q.onsuccess=()=>{try{const t=q.result.transaction("k",m==="s"?"readwrite":"readonly"),o=t.objectStore("k");
+    if(m==="s"){o.put(v,"c");t.oncomplete=()=>r(1)}else{const g=o.get("c");g.onsuccess=()=>r(g.result||null)}
+    t.onerror=()=>r(null)}catch(e){r(null)}}}catch(e){r(null)}});
+ const _set=ls.set;
+ const lsSeguro=(k,v)=>{let esp="";try{esp=JSON.stringify(v)}catch(e){return false}
+  try{_set.call(ls,k,v)}catch(e){}
+  let leido=null;try{leido=localStorage.getItem(k)}catch(e){}
+  return leido!==null&&leido.length===esp.length};
+ /* 1) ls.set deja de ser mudo, respeta lo llenado y no guarda el programa de costura en localStorage */
+ ls.set=function(k,v){
+  if(k==="draft3"&&v===null&&COLA_FALLO)return false;
+  if(k===PRG_K){try{_set.call(ls,k,v)}catch(e){}try{localStorage.removeItem(PRG_K)}catch(e){}return true}
+  return lsSeguro(k,v)};
+ try{localStorage.removeItem(PRG_K)}catch(e){}
+ /* 2) la cola de reportes pasa a IndexedDB; en memoria mientras dura la sesion */
+ const _cola=cola;
+ let MEM=[];try{MEM=_cola()||[]}catch(e){MEM=[]}
+ try{localStorage.removeItem(COLA)}catch(e){}
+ cola=function(){return MEM};
+ setCola=function(c){
+  MEM=c||[];
+  try{renderCola()}catch(e){}
+  idb("s",MEM).then(ok=>{if(ok){COLA_FALLO=false;return}
+   const g=lsSeguro(COLA,MEM);
+   if(!g&&MEM.length){COLA_FALLO=true;try{toast("⚠ No se pudo guardar el reporte en el celular: no cierres la app hasta enviarlo.")}catch(e){}}});
+  if(navigator.onLine!==false&&MEM.length)setTimeout(()=>{try{enviarCola()}catch(e){}},400);   /* v105 lo disparaba desde setCola; aqui se mantiene */
+  return true};
+ /* 3) si de verdad no se pudo guardar, la app lo dice en vez de fingir que esta listo */
+ const _ok=okSubido;
+ okSubido=function(c,t,m,wa){
+  if(c&&COLA_FALLO){
+   _ok.call(this,false,"\u26a0 No se pudo guardar en el celular","Al celular le falta espacio. NO cierres la app: toca \u00abEnviar ahora\u00bb en Inicio cuando tengas se\u00f1al.",null);
+   try{$("okIc").textContent="\u26a0";$("okIc").className="okic"}catch(e){}
+   return}
+  return _ok.apply(this,arguments)};
+ /* 4) al arrancar, recuperar lo que quedo pendiente */
+ idb("g").then(c=>{if(!c||!c.length)return;
+  const ids=new Set(MEM.map(x=>x&&x.rec&&x.rec.id));
+  c.forEach(x=>{if(x&&x.rec&&!ids.has(x.rec.id))MEM.push(x)});
+  try{renderCola()}catch(e){}try{enviarCola()}catch(e){}});
+})();
 /* ================= v83: la administradora principal corrige el tipo de una marca de asistencia (con motivo) */
 const ACOR_MOT=["Se equivocó de botón al marcar","Marcó ingreso de jornada en vez de llegada a taller","Marcó llegada a taller en vez de ingreso de jornada","Marcó salida en vez de salida de taller","Marcó llegada en vez de salida de taller","Falla de señal o GPS al marcar","Olvidó marcar a tiempo"];
 function acorTalleres(cur){const L=[...new Set([...document.querySelectorAll("#lTal option")].map(o=>up(o.value||"")).concat(ASD.map(x=>up(x.taller||""))).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es"));if(cur&&!L.includes(up(cur)))L.unshift(up(cur));
