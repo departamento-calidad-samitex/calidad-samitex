@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="es" data-theme="dark"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Calidad Samitex</title>
@@ -3746,8 +3746,8 @@ const cValNorm=v=>{
   const s=String(v).trim();
   if(/^-?\d+([.,]\d+)?$/.test(s)&&!/^0\d/.test(s)&&s.length<15)return String(Number(s.replace(",",".")));
   return cNorm(s)};
-/* Anti-inyección: texto que empiece por = + - @ se escribe como texto (manual 7.3) */
-const cSafe=v=>{const s=String(v==null?"":v);return/^[=+\-@]/.test(s)?"'"+s:s};
+/* Anti-inyección (manual 7.3): inlineStr ya lo cumple porque los datos nunca van como <f>.
+   No se prefija con ' porque aparecería visible en la celda. */
 
 /* --- Leer sharedStrings.xml y construir tabla de índice → texto --- */
 function cLeerSS(xml){
@@ -3832,8 +3832,8 @@ function cCeldaXml(col,fila,valor,formulaInfo,estiloCol){
     const f=cAjustarFormula(formulaInfo[col].formula,formulaInfo[col].fila,fila);
     const sAttr=estiloCol[col]?` s="${estiloCol[col]}"`:"";
     return`<c r="${ref}"${sAttr}><f>${cEscXml(f)}</f></c>`}
-  /* Valor normal */
-  const v=cSafe(cLimpiar(String(valor==null?"":valor)));
+  /* Valor normal (inlineStr no ejecuta fórmulas: manual 7.3 se cumple sin prefijo) */
+  const v=cLimpiar(String(valor==null?"":valor));
   if(v==="")return`<c r="${ref}"/>`;
   /* ¿Es número? */
   if(/^-?\d+(\.\d+)?$/.test(v)&&v.length<15&&!/^0\d/.test(v)){
@@ -4113,6 +4113,8 @@ async function completarLibroExcel(archivo,formato){
 
   /* --- Renumerar la fila de totales y las filas sueltas que estén después --- */
   const desplazamiento=N;
+  /* replace seguro: no interpreta $& ni $` en el reemplazo (los datos pueden tenerlos) */
+  const sRepl=(hay,viejo,nuevo)=>{const i=hay.indexOf(viejo);return i<0?hay:hay.slice(0,i)+nuevo+hay.slice(i+viejo.length)};
   let sheetMod=sheetXml;
 
   /* 1) Insertar las filas nuevas antes de la fila de totales (o al final de sheetData) */
@@ -4142,11 +4144,11 @@ async function completarLibroExcel(archivo,formato){
           return"<f>"+f.replace(/([A-Z]+)(\d+)/g,(mm,c,r)=>{
             if(Number(r)===rn)return c+(rn+desplazamiento);
             return mm})+"</f>"})}
-      sheetMod=sheetMod.replace(original,renumerada)}
+      sheetMod=sRepl(sheetMod,original,renumerada)}
 
-    sheetMod=sheetMod.replace(`<row r="${filaTotales+desplazamiento}"`,bloqueNuevo+`<row r="${filaTotales+desplazamiento}"`)}
+    sheetMod=sRepl(sheetMod,`<row r="${filaTotales+desplazamiento}"`,bloqueNuevo+`<row r="${filaTotales+desplazamiento}"`)}
   else{
-    sheetMod=sheetMod.replace("</sheetData>",bloqueNuevo+"</sheetData>")}
+    sheetMod=sRepl(sheetMod,"</sheetData>",bloqueNuevo+"</sheetData>")}
 
   /* 2) Actualizar dimension ref */
   const nuevaUltimaFila=filaTotales?(filaTotales+desplazamiento):primeraFilaNueva+N-1;
@@ -4218,12 +4220,21 @@ async function completarLibroExcel(archivo,formato){
 /* --- UI: rediseñar la tarjeta pcCard --- */
 (function(){
   const card=$("pcCard");if(!card)return;
-  /* Reemplazar el contenido de pcBox */
   const box=$("pcBox");if(!box)return;
 
-  /* Ocultar todo lo viejo del Excel (filas de formatos individuales, checkbox auto, select días) */
-  /* y poner la nueva interfaz */
-  box.innerHTML=`
+  /* Ocultar las filas viejas del Excel (las de v81 con [data-pcx] y el título) sin borrar la carpeta de PDF */
+  box.querySelectorAll("[data-pcx],[data-pcxn],[data-pcxq]").forEach(el=>{
+    const row=el.closest(".pcRow");if(row)row.style.display="none"});
+  /* Ocultar la fila título "Un Excel para cada formato" (la primera pcRow sin pcDir) */
+  const primerRow=box.querySelector(".pcRow");
+  if(primerRow&&!primerRow.querySelector("#pcDir"))primerRow.style.display="none";
+  /* Ocultar segunda fila si también es del Excel viejo */
+  box.querySelectorAll(".pcRow").forEach(r=>{
+    if(r.querySelector("[data-pcxn]")||r.querySelector("[data-pcx]")||r.querySelector("[data-pcxq]"))r.style.display="none"});
+
+  /* Insertar la interfaz nueva ANTES de la fila de la carpeta (pcDir) o al principio de pcBox */
+  const refNode=$("pcDir")&&$("pcDir").closest(".pcRow");
+  const nuevoHtml=`<div id="pcCompletarBox">
 <div class="pcRow" style="border-bottom:0;padding-bottom:0"><div class="t"><b>📊 Completar mi Excel con los reportes que faltan</b>
 <small>Elige tu libro de Excel. La app encuentra los reportes que le faltan y te da una copia con las filas agregadas. <b>Tu archivo original no se modifica.</b></small></div></div>
 <div class="pcRow" style="padding-left:14px;flex-wrap:wrap;gap:8px">
@@ -4252,16 +4263,13 @@ async function completarLibroExcel(archivo,formato){
     <button type="button" class="btn ghost sm" id="pcOtro">Elegir otro libro</button>
   </div>
 </div>
-<p class="sub" id="pcMsg" style="margin:8px 0 0"></p>`;
-
-  /* Ocultar los controles viejos del PDF de Proceso que siguen debajo */
-  /* NO los eliminamos, solo movemos la UI nueva arriba */
+</div>`;
+  if(refNode)refNode.insertAdjacentHTML("beforebegin",nuevoHtml);
+  else box.insertAdjacentHTML("afterbegin",nuevoHtml);
 
   /* Reescribir la descripción de la tarjeta */
   const p=card.querySelector("p.sub");
-  if(p)p.innerHTML="Completa tu libro de Excel con los reportes que le faltan. <b>Tu archivo original nunca se modifica</b>: se descarga una copia nueva. Las tablas dinámicas, gráficos y segmentadores se conservan intactos.";
-
-  /* La carpeta de PDF de Proceso sigue igual abajo; no la tocamos */
+  if(p)p.innerHTML="Completa tu libro de Excel con los reportes que le faltan. <b>Tu archivo original nunca se modifica</b>: se descarga una copia nueva. Las tablas dinámicas, gráficos y segmentadores se conservan intactos. La <b>carpeta</b> de PDF diarios de Auditoría de Proceso sigue funcionando abajo.";
 
   /* CSS para el spinner */
   document.head.insertAdjacentHTML("beforeend","<style>@keyframes spin{to{transform:rotate(360deg)}}</style>");
