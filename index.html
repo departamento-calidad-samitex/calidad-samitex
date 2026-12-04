@@ -3824,14 +3824,18 @@ const cEscXml=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>
 /* Quitar caracteres de control (excepto tab, newline, carriage return) */
 const cLimpiar=s=>String(s).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,"");
 
-/* --- Detectar convención de cada columna: texto o numérico (mirando las últimas ~50 filas con valor) --- */
+/* --- Detectar convención de cada columna: texto o numérico (mirando las últimas ~10 filas con valor en esa columna) --- */
 function cDetectarConv(filasBloques,ss,colIni,colFin,filaIni,filaUltDato){
   const conv={};/* colLetra → {tipo:"texto"|"num", s:"estilo"} */
+  /* Recolectar las filas de datos en orden descendente */
+  const filasDatos=[];
+  for(let r=filaUltDato;r>filaIni;r--)if(filasBloques[r])filasDatos.push(r);
   for(let c=colIni;c<=colFin;c++){
     const cl=cNumCol(c);let nTxt=0,nNum=0,sNum="",sTxt="";
-    /* Recorrer hacia atrás hasta encontrar 50 celdas con valor */
-    for(let r=filaUltDato;r>filaIni&&(nTxt+nNum)<50;r--){
-      const rx=filasBloques[r];if(!rx)continue;
+    /* Mirar las últimas 5 filas que tengan valor en esta columna (las más recientes mandan) */
+    for(const r of filasDatos){
+      if(nTxt+nNum>=5)break;
+      const rx=filasBloques[r];
       const cm=rx.match(new RegExp('<c\\s+r="'+cl+r+'"([^>]*?)(?:/>|>([\\s\\S]*?)</c>)'));
       if(!cm)continue;const cell=cm[0];
       if(!/<v>/.test(cell)&&!/<is>/.test(cell))continue;/* celda sin valor */
@@ -3839,8 +3843,8 @@ function cDetectarConv(filasBloques,ss,colIni,colFin,filaIni,filaUltDato){
       const sM=cell.match(/\bs="(\d+)"/),st=sM?sM[1]:"";
       if(t==="s"||t==="inlineStr"||t==="str"){nTxt++;if(!sTxt)sTxt=st}
       else{nNum++;if(!sNum)sNum=st}}
-    /* Si la mayoría de las últimas filas son texto, escribir texto */
-    conv[cl]={tipo:nTxt>nNum?"texto":"num",s:nTxt>nNum?sTxt:sNum}}
+    /* Si la mayoría de las últimas filas con valor son texto, escribir texto */
+    conv[cl]={tipo:nTxt>=nNum?"texto":"num",s:nTxt>=nNum?sTxt:sNum}}
   return conv}
 
 /* --- Generar el XML de una celda nueva --- */
