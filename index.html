@@ -4093,14 +4093,18 @@ async function completarLibroExcel(archivo,formato){
       if(c===colIdApp&&idSrv)val=idSrv;
       celdas.push(cCeldaXml(colLetra,filaNum,val,null,estiloCol))}
 
-    /* Rastrear rango de fechas */
+    /* Rastrear rango de fechas (comparar como aaaa/mm/dd para orden correcto) */
     const colFecha=colMap["FECHA"];
     if(colFecha){
       const idxFecha=Object.entries(mapSrvALib).find(([si,cl])=>cl===colFecha);
       if(idxFecha){
         const fv=cFechaNorm(fila[Number(idxFecha[0])]);
-        if(fv&&(!fechaMin||fv<fechaMin))fechaMin=fv;
-        if(fv&&(!fechaMax||fv>fechaMax))fechaMax=fv}}
+        const dm=fv&&fv.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+        const fvOrd=dm?dm[3]+dm[2]+dm[1]:fv;
+        const m2=fechaMin&&fechaMin.match(/^(\d{2})\/(\d{2})\/(\d{4})$/),minOrd=fechaMin?(m2?m2[3]+m2[2]+m2[1]:fechaMin):"";
+        const m3=fechaMax&&fechaMax.match(/^(\d{2})\/(\d{2})\/(\d{4})$/),maxOrd=fechaMax?(m3?m3[3]+m3[2]+m3[1]:fechaMax):"";
+        if(fvOrd&&(!fechaMin||fvOrd<minOrd))fechaMin=fv;
+        if(fvOrd&&(!fechaMax||fvOrd>maxOrd))fechaMax=fv}}
 
     /* spans: igual que la cabecera */
     const spansM=cabRow.match(/spans="([^"]*)"/);
