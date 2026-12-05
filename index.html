@@ -4633,6 +4633,8 @@ $("asList").addEventListener("click",async e=>{const b=e.target.closest("[data-a
     const estado=()=>{bt.hidden=Notification.permission!=="default"};
     estado();
     bt.onclick=async()=>{try{const p=await Notification.requestPermission();estado();toast(p==="granted"?"✔ Avisos activados":"No se activaron los avisos. Puedes cambiarlo en los ajustes del navegador.")}catch(e){toast("Este teléfono no permite avisos desde la app.")}}}
+  /* al entrar (o al refrescar la lista) se revisa de inmediato: lo que ya está en pantalla cuenta como visto */
+  {const _sc=supCargar;supCargar=async function(){const r=await _sc.apply(this,arguments);if(activo())revisar();return r}}
   setInterval(()=>{if(activo())revisar()},60000);
   document.addEventListener("visibilitychange",()=>{if(!document.hidden&&activo())revisar()});
   setTimeout(()=>{if(activo())revisar()},4000);
