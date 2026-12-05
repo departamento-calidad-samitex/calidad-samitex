@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="es" data-theme="dark"><head><meta charset="utf-8">
+<script>/* v118: /admin y /admin/tablero llevan a ?admin#/tablero (los archivos de la app se piden con ruta relativa) */(function(){var m=location.pathname.match(/^(.*\/)admin(?:\/([a-z]*))?\/?$/);if(m)location.replace(m[1]+"?admin"+(m[2]?"#/"+m[2]:""))})()</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Calidad Samitex</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -2248,7 +2249,7 @@ document.addEventListener("focusin",e=>{const el=e.target,k=memoKey(el);if(!k)re
 /* ---- botón Atrás del celular: vuelve a la pantalla anterior dentro de la app (no la cierra ni borra lo escrito) ---- */
 try{history.replaceState({cs:"root"},"")}catch(x){}
 let atrasT=0;
-addEventListener("popstate",e=>{if(!S.token&&!S.admin)return;const st=e.state&&e.state.cs;
+addEventListener("popstate",e=>{if(!S.token&&!S.admin)return;if(!e.state&&typeof rutaManual==="function"&&rutaManual())return;const st=e.state&&e.state.cs;
   if(S.tab==="form"&&S.editing){S.editing=null;S.editSrc=null;loadForm(ls.get("draft3",null)||blankForm());setEditUI()}
   if(S.tab==="mod"&&S.mfEdit){S.mfEdit=null;S.mfSrc=null}
   if(!st||st==="root"){if(Date.now()-atrasT<2500){history.back();return}atrasT=Date.now();try{history.pushState({cs:"home"},"")}catch(x){}if(S.tab!=="home")go("home",true);toast("Toca Atrás otra vez para salir de la app");return}
@@ -3233,7 +3234,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v117";
+const APP_VER="cs-v118";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3243,6 +3244,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v118",f:"04/12/2026",it:[["adm","🔗 Cada sección tiene su propio link: Inicio, Tablero, Reportes, Asistencia, Tiempos y Equipo. Atrás, adelante y recargar te dejan en la misma sección, y puedes guardar el link."]]},
  {v:"cs-v117",f:"04/12/2026",it:[["adm","📊 «Completar mi Excel» ya funciona con Auditoría Final (libro PLANTA Y SERVICIOS EXTERNOS): escribe primero en las filas en blanco que ya tiene tu tabla y solo agrega debajo si no alcanzan."]]},
  {v:"cs-v116",f:"04/12/2026",it:[["adm","📂 Puedes elegir una carpeta para que los Excel completados se guarden ahí sin ventana de «Guardar como». Solo en Chrome o Edge de PC."]]},
  {v:"cs-v115",f:"04/12/2026",it:[["adm","📊 «Guardar en mi PC» rediseñado: elige tu libro de Excel y la app te da una copia con solo los reportes que le faltan. Tu archivo original no se modifica. Las tablas dinámicas, gráficos y segmentadores se conservan intactos."]]},
@@ -4546,5 +4548,26 @@ $("asList").addEventListener("click",async e=>{const b=e.target.closest("[data-a
     g.disabled=true;try{const r=await admin("adminCorregirMarca",g.dataset.acorok,tipo,ta,h,mo);if(!r||!r.ok){er.textContent=(r&&r.msg)||"No se pudo corregir.";er.hidden=false;return}
       toast("Marca corregida: "+(ASLAB[r.tipo]||r.tipo)+" · "+r.hora);cargarAsisAdm()}catch(x){}finally{g.disabled=false}}});
 
+/* ================= v118: cada sección de la administradora tiene su propio link =================
+   ?admin#/inicio · #/tablero · #/reportes · #/asistencia · #/tiempos · #/equipo
+   (también /admin/tablero: ver la redirección al inicio del <head> y 404.html). Atrás/adelante y recargar respetan la sección. */
+(function(){
+  const RUTAS={home:"inicio",dash:"tablero",hist:"reportes",asis:"asistencia",time:"tiempos",team:"equipo"};
+  const TAB_DE=Object.fromEntries(Object.entries(RUTAS).map(([k,v])=>[v,k]));
+  const deHash=()=>{const m=location.hash.match(/^#\/([a-z]+)/);return m?TAB_DE[m[1]]||null:null};
+  const permitido=t=>!!(S.admin&&!S.prueba&&(["home","dash","hist","asis","team"].includes(t)||(t==="time"&&S.principal)));
+  let pedida=deHash();/* sección que pide el link; se usa en la primera entrada */
+  const _go=go;
+  go=function(t,pop){
+    if(pedida&&t==="home"&&S.admin){const d=pedida;pedida=null;if(d!=="home"&&permitido(d))t=d}
+    const r=_go.call(this,t,pop);
+    if(RUTAS[t]&&S.admin&&!S.prueba){const h="#/"+RUTAS[t];if(location.hash!==h){try{history.replaceState(history.state,"",location.pathname+location.search+h)}catch(e){}}}
+    return r};
+  addEventListener("hashchange",()=>{const t=deHash();if(t&&t!==S.tab&&permitido(t))go(t)});
+  /* cambiar el #/sección a mano (o pegar otro link) dispara popstate sin estado: el manejador de «Atrás» lo trataría como salir; aquí se adelanta */
+  window.rutaManual=()=>{if(!S.admin||S.prueba)return false;const t=deHash();if(t&&permitido(t)){if(t!==S.tab)go(t,true);return true}return false};/* lo llama el manejador de «Atrás» (popstate) cuando el estado es nulo */
+  /* si la sesión ya se restauró antes de que este bloque cargara (init corre antes), ir a la sección del link ahora */
+  if(pedida&&S.admin){const d=pedida;pedida=null;if(d!==S.tab&&permitido(d))go(d)}
+})();
 </script>
 </body></html>
