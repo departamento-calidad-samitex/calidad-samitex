@@ -5,7 +5,7 @@ App web instalable (PWA) del Departamento de Calidad de Samitex S.A. para regist
 - **App publicada:** https://departamento-calidad-samitex.github.io/calidad-samitex/
 - **Acceso de administradoras:** misma dirección con `?admin` (no compartir).
 - **Autora:** Karina Uscubilca Aguilar · Departamento de Calidad Samitex.
-- **Versión actual de la app:** ver `APP_VER` en `index.html` (al 04/12/2026: `cs-v120`).
+- **Versión actual de la app:** ver `APP_VER` en `index.html` (al 04/12/2026: `cs-v121`).
 
 ---
 
@@ -106,6 +106,7 @@ Bloques recientes importantes:
 | v108 / v109 | V°B° múltiple y V°B° sin dejar esperando |
 | v112 / v114 | Tarjeta «Descargar datos para Excel» (CSV por formato); cola de reportes fuera del navegador |
 | v115 | **Completar mi Excel**: la administradora elige su libro Excel y la app le da una copia con los reportes que faltan. Parchea solo el XML necesario dentro del ZIP (JSZip); nunca reescribe el libro original ni usa ExcelJS para escribir. Tablas dinámicas, gráficos, segmentadores y vínculos se conservan intactos. Formatos soportados: Segundas, Telas, Avíos |
+| v121 | «Completar mi Excel»: si el servidor aún no tiene reportes del formato (hoy **Telas** y **Avíos** en producción) muestra «Todavía no hay reportes…» en lugar de «El libro ya está completo» |
 | v120 | «Completar mi Excel» comprueba que el servidor entregue las columnas de la clave del formato; si faltan (hoy **Segundas**: faltan OF, NOMBRE DEFECTO y SEGUNDA — el servidor trae una fila por talla con columnas COSTURA/TELAS/MANCHA…, el libro una fila por defecto) avisa y no escribe nada. Auditoría Final sí coincide con el servidor |
 | v119 | «Completar mi Excel»: al cambiar el formato (o con «Elegir otro libro») vuelve el botón «Elegir Excel»; antes quedaba oculto tras un resultado |
 | v118 | **Cada sección de la administradora tiene su propio link**: `?admin#/inicio`, `#/tablero`, `#/reportes`, `#/asistencia`, `#/tiempos` (solo la principal) y `#/equipo`. Atrás/adelante, recargar y cambiar el `#` a mano llevan a la sección (el manejador de «Atrás» llama a `rutaManual()`). Además `…/admin` y `…/admin/tablero` redirigen a `?admin#/tablero` (script al inicio del `<head>` y `404.html` para GitHub Pages). Con la sesión cerrada la sección pedida se abre al ingresar (previsto en el código; **sin probar** todavía). El simulador sirve `/admin/<sección>` |

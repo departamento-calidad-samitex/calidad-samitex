@@ -3234,7 +3234,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v120";
+const APP_VER="cs-v121";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3244,6 +3244,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v121",f:"04/12/2026",it:[["adm","📊 «Completar mi Excel»: si el servidor aún no tiene reportes de ese formato (hoy Telas y Avíos), lo dice así en vez de «El libro ya está completo»."]]},
  {v:"cs-v120",f:"04/12/2026",it:[["adm","📊 «Completar mi Excel»: si los reportes del servidor no traen las columnas que tu libro necesita (hoy pasa con Segundas), la app lo avisa y no escribe nada, en vez de decir que no hay nada que agregar."]]},
  {v:"cs-v119",f:"04/12/2026",it:[["adm","🛠 «Completar mi Excel»: al cambiar el formato vuelve a aparecer el botón «Elegir Excel» (antes se ocultaba después de un resultado)."]]},
  {v:"cs-v118",f:"04/12/2026",it:[["adm","🔗 Cada sección tiene su propio link: Inicio, Tablero, Reportes, Asistencia, Tiempos y Equipo. Atrás, adelante y recargar te dejan en la misma sección, y puedes guardar el link."]]},
@@ -4410,9 +4411,12 @@ async function completarLibroExcel(archivo,formato){
       progreso.hidden=true;
       if(!res.blob){
         const r=res.resumen;
-        resumen.innerHTML=`<b>✔ El libro ya está completo.</b><br>Filas en el libro: ${r.yaEstaban}. No se encontraron reportes faltantes.`
-          +(r.avisos.length?"<br><small>"+r.avisos.map(a=>"⚠ "+esc(a)).join("<br>")+"</small>":"");
-        resumen.className="note ok";
+        const sinSrv=r.avisos.some(a=>/servidor no tiene reportes/i.test(a));/* v121: no decir «completo» si el servidor aún no recibió ningún reporte de ese formato */
+        resumen.innerHTML=sinSrv
+          ?`<b>ℹ Todavía no hay reportes de ${esc(selFmt.options[selFmt.selectedIndex].text)} en el servidor.</b><br>Tu libro tiene ${r.yaEstaban} filas y no hay nada que agregar: la app aún no ha recibido ninguno. Cuando las auditoras los envíen, vuelve a intentarlo.`
+          :`<b>✔ El libro ya está completo.</b><br>Filas en el libro: ${r.yaEstaban}. No se encontraron reportes faltantes.`
+            +(r.avisos.length?"<br><small>"+r.avisos.map(a=>"⚠ "+esc(a)).join("<br>")+"</small>":"");
+        resumen.className=sinSrv?"note":"note ok";
         resultado.hidden=false;
         $("pcDescargar").hidden=true;
         $("pcOtro").hidden=false;
