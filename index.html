@@ -517,6 +517,7 @@ nav.tabs:not([hidden]){animation:sbIn .55s cubic-bezier(.2,.7,.2,1) both}
           <label class="fld"><span>Lote (prendas)</span><input type="number" id="fLote" inputmode="numeric" min="1" placeholder="443"></label>
           <label class="fld"><span>Tamaño de muestra</span><input type="number" id="fMue" inputmode="numeric" min="1"></label>
         </div>
+        <label style="display:flex;align-items:center;gap:10px;margin:10px 0 0;cursor:pointer"><input type="checkbox" id="fR100" style="width:22px;height:22px;flex:none"><span><b>Revisión al 100 %</b><br><span class="sub">Se revisó toda la partida. Sale en el PDF; no hace falta escribirlo en las observaciones.</span></span></label>
         <div class="plan" id="plan"></div>
         <div class="tot" id="tot"></div>
       </div>
@@ -737,18 +738,23 @@ dl("lCli",CAT.cli);dl("lLin",CAT.lin);dl("lTal",["PLANTA",...CAT.tal.filter(t=>!
 const S={token:null,admin:false,me:null,hasta:0,form:null,editing:null,editSrc:null,tab:'gate',cat:'CS',dash:{mes:'',proc:'',lin:'',cli:'',aud:'',src:'all'},hiMode:'A'};
 
 /* ================= formulario ================= */
-function blankForm(){return{id:newId(),proc:"",tipo:"AUD. FINAL",op:"",fecha:today(),aud:S.me?S.me.nombre:"",cli:"",tal:"",lin:"",desc:"",of:"",art:"",color:"",lote:"",mue:"",
+function blankForm(){return{id:newId(),proc:"",tipo:"AUD. FINAL",op:"",fecha:today(),aud:S.me?S.me.nombre:"",cli:"",tal:"",lin:"",desc:"",of:"",art:"",color:"",lote:"",mue:"",r100:false,
   d:{},pr:{},ck:{},obs:Array.from({length:6},()=>({t:"",ft:"",pf:""})),fotos:[],talResp:"",firmaA:"",firmaT:""}}
 const FMAP={fFecha:"fecha",fCli:"cli",fTal:"tal",fLin:"lin",fDesc:"desc",fOf:"of",fArt:"art",fColor:"color",fLote:"lote",fMue:"mue",fTalResp:"talResp"};
 function loadForm(f){const b=blankForm();S.form={...b,...f,obs:(f.obs&&f.obs.length?f.obs:b.obs).map(o=>({t:o.t||"",ft:o.ft||"",pf:o.pf||""}))};
   if(!S.editing&&S.me)S.form.aud=S.me.nombre;
   for(const [id,k] of Object.entries(FMAP))$(id).value=S.form[k]??"";$("fAud").value=title(S.form.aud)||"—";
-  S.mueTouched=!!(S.form.mue&&aql(S.form.lote)&&Number(S.form.mue)!==aql(S.form.lote).n);
+  S.mueTouched=!!(S.form.mue&&aql(S.form.lote)&&Number(S.form.mue)!==aql(S.form.lote).n)||!!S.form.r100;$("fR100").checked=!!S.form.r100;
   syncSegs();renderCats();renderDefTable();renderFound();renderPR();renderCK();renderObs();renderPhotos();renderPlan();
   pads.sA.load(S.form.firmaA);pads.sT.load(S.form.firmaT)}
 for(const [id,k] of Object.entries(FMAP))$(id).addEventListener("input",e=>{S.form[k]=e.target.value;
-  if(k==="lote"){const p=aql(e.target.value);if(p&&!S.mueTouched){S.form.mue=String(p.n);$("fMue").value=p.n}}
+  if(k==="lote"){const p=aql(e.target.value);if(S.form.r100){S.form.mue=String(e.target.value);$("fMue").value=e.target.value}else if(p&&!S.mueTouched){S.form.mue=String(p.n);$("fMue").value=p.n}}
   if(k==="mue")S.mueTouched=true;if(k==="lote"||k==="mue")renderPlan();saveDraft()});
+/* v122: «Revisión al 100 %»: la muestra pasa a ser todo el lote; al desmarcar vuelve a la muestra del plan AQL */
+$("fR100").addEventListener("change",e=>{S.form.r100=e.target.checked;const p=aql(S.form.lote);
+  if(S.form.r100){if(S.form.lote){S.form.mue=String(S.form.lote);$("fMue").value=S.form.lote}S.mueTouched=true}
+  else{S.mueTouched=false;if(p){S.form.mue=String(p.n);$("fMue").value=p.n}}
+  renderPlan();saveDraft()});
 ["fArt","fColor","fCli","fLin","fTal"].forEach(id=>$(id).addEventListener("blur",e=>{e.target.value=up(e.target.value);S.form[FMAP[id]]=e.target.value;saveDraft()}));
 function saveDraft(){if(!S.editing){if(!S.form.tIni)S.form.tIni=Date.now();ls.set("draft3",S.form)}}
 function syncSegs(){document.querySelectorAll("#f .seg[data-k]").forEach(sg=>sg.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(S.form[sg.dataset.k]===b.dataset.v))))}
@@ -761,7 +767,7 @@ document.querySelectorAll("#f .seg[data-k]").forEach(sg=>sg.addEventListener("cl
 function sums(f){let may=0,men=0;for(const v of Object.values(f.d||{})){may+=v.M||0;men+=v.m||0}return{may,men,t:may+men}}
 function renderPlan(){const p=aql(S.form.lote),s=sums(S.form),mue=Number(S.form.mue)||(p?p.n:0);
   $("plan").innerHTML=p?`<div><b>${fmt(p.n)}</b><span>Muestra</span></div><div><b>${p.acM}/${p.reM}</b><span>Mayor Ac/Re</span></div><div><b>${p.acm}/${p.rem}</b><span>Menor Ac/Re</span></div><div><b style="font-size:16px;line-height:1.9">${p.rango}</b><span>Rango lote</span></div>
-    <span class="cap">${p.fuera?"Lote mayor a 150 000: se usa la última fila de la tabla. ":""}Revisa ${fmt(p.n)} prendas. Se aprueba con hasta ${p.acM} mayor${p.acM===1?"":"es"} (AQL 2.5) y hasta ${p.acm} menor${p.acm===1?"":"es"} (AQL 4.0).${Number(S.form.mue)&&Number(S.form.mue)<p.n?` <b style="color:var(--crit)">Muestra escrita: ${fmt(S.form.mue)}, faltan ${fmt(p.n-Number(S.form.mue))} prendas.</b>`:""}</span>`
+    <span class="cap">${p.fuera?"Lote mayor a 150 000: se usa la última fila de la tabla. ":""}Revisa ${fmt(p.n)} prendas. Se aprueba con hasta ${p.acM} mayor${p.acM===1?"":"es"} (AQL 2.5) y hasta ${p.acm} menor${p.acm===1?"":"es"} (AQL 4.0).${S.form.r100?` <b>Revisión al 100 %: se revisan las ${fmt(Number(S.form.lote)||0)} prendas del lote.</b>`:""}${!S.form.r100&&Number(S.form.mue)&&Number(S.form.mue)<p.n?` <b style="color:var(--crit)">Muestra escrita: ${fmt(S.form.mue)}, faltan ${fmt(p.n-Number(S.form.mue))} prendas.</b>`:""}</span>`
     :`<span class="cap">Escribe el lote para calcular la muestra y los criterios: AQL 2.5 para mayores y 4.0 para menores.</span>`;
   $("tot").innerHTML=`<div><b>${fmt(s.may)}</b><span>Mayores</span></div><div><b>${fmt(s.men)}</b><span>Menores</span></div><div><b>${fmt(s.t)}</b><span>Total</span></div><div><b>${mue?fmt(pct(s.t,mue),1):"0"}%</b><span>% fallas</span></div>`;
   renderVerdict()}
@@ -903,13 +909,13 @@ $("fFoto").onchange=async e=>{const files=[...e.target.files].slice(0,6-S.form.f
 function toRecord(f){const fe=f.fecha||today(),proc=up(f.proc);
   const d=Object.fromEntries(Object.entries(f.d).filter(([,x])=>x.M||x.m).map(([c,x])=>[c,{M:x.M||0,m:x.m||0}]));
   return{id:f.id,fmt:"SA-AC-PR-05.01",tIni:S.editing?null:(f.tIni||null),tFin:S.editing?null:Date.now(),fecha:fe,proc,tipo:f.tipo,op:up(f.op),lin:up(f.lin),desc:String(f.desc||"").trim(),tal:up(f.tal)||(proc==="PLANTA"?"PLANTA":""),cli:up(f.cli),
-    of:String(f.of||"").trim(),art:up(f.art),color:up(f.color),lote:Number(f.lote)||null,mue:Number(f.mue)||null,d,
+    of:String(f.of||"").trim(),art:up(f.art),color:up(f.color),lote:Number(f.lote)||null,mue:Number(f.mue)||null,r100:f.r100?1:0,d,
     nombres:Object.fromEntries(Object.keys(d).map(c=>[c,DEFS.get(c)?.n||c])),grupos:Object.fromEntries(Object.keys(d).map(c=>[c,DEFS.get(c)?.gn||""])),prLista:FCAT.pr,
     pr:Object.fromEntries(Object.entries(f.pr).filter(([,x])=>x==="A"||x==="R")),ck:{...f.ck},
     obs:f.obs.filter(o=>o.t||o.ft||o.pf).map(o=>({t:String(o.t).trim(),ft:String(o.ft).trim(),pf:String(o.pf).trim()})),
     esCorreccion:!!S.editing,aud:up(f.aud),talResp:String(f.talResp||"").trim(),fotosKeep:f.fotos.filter(x=>x.id).map(x=>x.id),fcap:Array.from({length:f.fotos.length},(_,i)=>String((f.fcap||[])[i]||"").trim())}}
 function payload(f){const sig=s=>isSig(s)?s.split(",")[1]:"";return{rec:toRecord(f),fotos:f.fotos.filter(x=>x.b64).map(x=>x.b64),firmas:{A:f.firmaA&&!f.firmaA.startsWith("drive:")?sig(f.firmaA):"",T:f.firmaT&&!f.firmaT.startsWith("drive:")?sig(f.firmaT):""}}}
-function fromRecord(r){return{id:r.id,proc:r.proc,tipo:r.tipo||"AUD. FINAL",op:r.op,fecha:r.fecha,aud:r.aud,cli:r.cli,tal:r.tal,lin:r.lin,desc:r.desc||"",of:r.of,art:r.art,color:r.color,lote:r.lote??"",mue:r.mue??"",
+function fromRecord(r){return{id:r.id,proc:r.proc,tipo:r.tipo||"AUD. FINAL",op:r.op,fecha:r.fecha,aud:r.aud,cli:r.cli,tal:r.tal,lin:r.lin,desc:r.desc||"",of:r.of,art:r.art,color:r.color,lote:r.lote??"",mue:r.mue??"",r100:!!r.r100,
   d:JSON.parse(JSON.stringify(r.d||{})),pr:{...(r.pr||{})},ck:{...(r.ck||{})},obs:r.obs||[],fotos:(r.fotos||[]).map(id=>({id})),fcap:(r.fcap||[]).slice(),talResp:r.talResp||"",firmaA:r.firmaA?"drive:"+r.firmaA:"",firmaT:r.firmaT?"drive:"+r.firmaT:""}}
 const COLA="af_cola";
 function cola(){return ls.get(COLA,[])}
@@ -1139,7 +1145,7 @@ function renderHist(){if(S.tab!=="hist")return;const q=NORM($("hiQ").value);
     ${selOn?`<label class="selck"><input type="checkbox" data-hsel="${esc(r.id)}"${HSEL.has(r.id)?" checked":""}> Seleccionar</label>`:""}
     <div class="t"><b>${(r.mod||"af")!=="af"?`<span class="pill wait">${esc(MODULOS[r.mod].n)}</span> `:""}${esc((r.mod||"af")==="af"?`OF ${r.of||"—"} · ${r.art||"—"}`:resumen(r))}</b><span class="pill ${r.rej?"bad":"ok"}">${esc(title(r.res||(r.rej?"Rechazado":"Aprobado")))}</span></div>
     ${(r.mod||"af")!=="af"?`<div class="m">${dmy(r.fecha)}${hRep(r)} · Auditor ${esc(title(r.aud))}</div>${hiDet(r)}`:`<div class="m">${dmy(r.fecha)}${hRep(r)} · ${esc(title(r.tipo||"Aud. final"))} · ${esc(title(r.op))} · ${esc(title(r.cli))} · ${esc(title(r.lin))} · ${esc(title(r.tal||r.proc))}</div>
-    <div class="m">Auditor ${esc(title(r.aud))} · lote ${fmt(r.lote)} · muestra ${fmt(r.mue)} · ${fmt(r.may)} may. (≤${r.acM??"—"}) · ${fmt(r.men)} men. (≤${r.acm??"—"})</div>
+    <div class="m">Auditor ${esc(title(r.aud))} · lote ${fmt(r.lote)} · muestra ${fmt(r.mue)}${r.r100?" (100 %)":""} · ${fmt(r.may)} may. (≤${r.acM??"—"}) · ${fmt(r.men)} men. (≤${r.acm??"—"})</div>
     ${Object.keys(r.d||{}).length?`<div class="d">${Object.entries(r.d).map(([c,x])=>`${esc(c)} ${esc(title((r.nombres||{})[c]||""))} (${(x.M||0)+(x.m||0)})`).join(" · ")}</div>`:""}`}
     <div class="m">${r.geo?`<a class="pill ok" style="text-decoration:none" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${encodeURIComponent(r.geo.lat+","+r.geo.lng)}">Ver ubicación</a> `:""}${autPill(r)}${r.editado?`<span class="pill wait">corregido${r.corrPor?" por "+esc(title(r.corrPor)):""}</span> `:""}${r.vb?`<span class="pill ok">V°B° ${dt(r.vb)}${r.vbNom?" · "+esc(title(r.vbNom)):""}</span> ${r.vbObs?`<div class="sub" style="width:100%">💬 V°B°: ${esc(r.vbObs)}</div>`:""}`:""}${firmaPill(r)}${(r.fotos||[]).length?`${r.fotos.length} foto${r.fotos.length>1?"s":""}`:""}</div>
     <div class="acts"><button type="button" class="btn gold sm" data-pdf="${esc(r.id)}">👁 Ver PDF</button><button type="button" class="btn sm" data-wa="${esc(r.id)}">📲 WhatsApp</button>${firmaBtn(r)}${puedoCorregir(r)?`<button type="button" class="btn ghost sm" data-ed="${esc(r.id)}">Corregir</button>`:""}${S.admin&&S.principal?autCtl(r):""}${((S.admin&&S.principal)||S.jef)&&!r.vb?`<button type="button" class="btn sm" data-vb="${esc(r.id)}">Dar V°B°</button>`:""}${S.admin&&r.pdfId?`<a class="btn ghost sm" style="text-decoration:none;display:inline-flex;align-items:center" target="_blank" rel="noopener" href="https://drive.google.com/file/d/${encodeURIComponent(r.pdfId)}/view">Abrir en Drive</a>`:""}${S.admin?`<button type="button" class="btn danger sm" data-del="${esc(r.id)}">Eliminar</button>`:""}</div>
@@ -1608,10 +1614,12 @@ async function firmaLink(r,dni){try{const x=await call("firmaPedir",S.token,r.id
     let ok=false;try{if(navigator.share){await navigator.share({text:txt});ok=true}}catch(e){if(e&&e.name==="AbortError")ok=true}
     if(!ok){try{await navigator.clipboard.writeText(txt)}catch(e){}okSubido(false,"Link de firma listo","Se copió el mensaje: pégalo en el WhatsApp del supervisor. Link: "+url)}
     else toast(x.supNom?`Enviado a ${title(x.supNom)}: también le aparece en su app.`:"Link enviado. Los supervisores de la línea también lo ven en su app.")}catch(e){toast("Sin conexión. Inténtalo con señal.")}}
-function supSelSync(){const a=$("fSup"),m=$("mfSup");if(a&&S.form)a.innerHTML=supOpts(S.form.lin,S.form.supDni||"",true);if(m&&S.mf)m.innerHTML=supOpts((S.mf.c||{}).lin,S.mf.supDni||"",true);
-  if(S.token&&!S.prueba&&Date.now()-SUPS_T>=90000)supsCargar().then(()=>{const a2=$("fSup"),m2=$("mfSup");if(a2&&S.form)a2.innerHTML=supOpts(S.form.lin,S.form.supDni||"",true);if(m2&&S.mf)m2.innerHTML=supOpts((S.mf.c||{}).lin,S.mf.supDni||"",true)})}
-$("fSup").onchange=e=>{S.form.supDni=e.target.value;saveDraft()};
-$("mfSup").onchange=e=>{S.mf.supDni=e.target.value;saveMF()};
+/* v122: destinatario predeterminado: si la línea del reporte tiene supervisores asignados y nadie eligió otra cosa, se envía a «Cualquier supervisor de la línea» (no depende de qué auditora lo hizo). «No enviar a firma» sigue disponible. */
+function supPredet(f,lin,editando){if(!f||editando||f.supTocado||f.supDni!==undefined||!lin)return;if(SUPS.some(x=>supDeLin(x,lin)))f.supDni="LINEA"}
+function supSelSync(){const a=$("fSup"),m=$("mfSup");supPredet(S.form,S.form&&S.form.lin,S.editing);if(S.mf&&S.mf.mod==="proceso")supPredet(S.mf,(S.mf.c||{}).lin,S.mfEdit);if(a&&S.form)a.innerHTML=supOpts(S.form.lin,S.form.supDni||"",true);if(m&&S.mf)m.innerHTML=supOpts((S.mf.c||{}).lin,S.mf.supDni||"",true);
+  if(S.token&&!S.prueba&&Date.now()-SUPS_T>=90000)supsCargar().then(()=>{supPredet(S.form,S.form&&S.form.lin,S.editing);if(S.mf&&S.mf.mod==="proceso")supPredet(S.mf,(S.mf.c||{}).lin,S.mfEdit);const a2=$("fSup"),m2=$("mfSup");if(a2&&S.form)a2.innerHTML=supOpts(S.form.lin,S.form.supDni||"",true);if(m2&&S.mf)m2.innerHTML=supOpts((S.mf.c||{}).lin,S.mf.supDni||"",true)})}
+$("fSup").onchange=e=>{S.form.supDni=e.target.value;S.form.supTocado=true;saveDraft()};
+$("mfSup").onchange=e=>{S.mf.supDni=e.target.value;S.mf.supTocado=true;saveMF()};
 $("fLin").addEventListener("change",()=>setTimeout(supSelSync,0));$("mfForm").addEventListener("change",e=>{if(e.target&&e.target.dataset&&e.target.dataset.c==="lin")setTimeout(supSelSync,0)});
 let SUP_ULT=null;
 {const _lf=loadForm;loadForm=function(f){_lf(f);supSelSync()};const _rm=renderMF;renderMF=function(){_rm.apply(this,arguments);supSelSync()};
@@ -1859,7 +1867,7 @@ function pdfAF(r0,im){const r=afDer(r0),D=r.d||{},G={};FCAT.def.forEach(g=>G[g.k
  let h=qHead("REPORTE DE AUDITORIA FINAL",M.cod,M.ver);
  h+=`<table class="q-nb" style="margin:2mm 0 1.5mm;font-size:6.8pt;font-weight:bold"><tr><td>PLANTA${qBox(r.proc==="PLANTA")}SERVICIO${qBox(r.proc!=="PLANTA")}</td><td>AUD. FINAL${qBox(r.tipo!=="REAUDITORIA")}REAUDITORIA${qBox(r.tipo==="REAUDITORIA")}</td><td>COSTURA${qBox(r.op==="COSTURA")}ACABADO${qBox(r.op==="ACABADO")}</td></tr></table>`;
  h+=qInf([[["CLIENTE:",r.cli,10],["OF / OC:",r.of,9],["FECHA:",dmy(r.fecha),8]],[["PROVEEDOR:",r.tal,10],["ARTICULO:",r.art,9],["AUDITOR:",r.aud,8]],[["DESCRIPCIÓN:",[r.lin,r.desc].filter(Boolean).join(" · "),10],["COLOR:",r.color,9]]]);
- const plan=`<div style="text-align:center;font-weight:bold;font-size:6.4pt;letter-spacing:.1em;margin-top:1.5mm">PLAN DE MUESTREO : AQL 2.5 ESTÁNDAR.</div><table style="width:74%;margin:.8mm auto 0;font-size:6pt"><colgroup><col style="width:56%"><col></colgroup>${[["LOTE:",r.lote],["MUESTRA:",r.mue],["DEF. MAYORES:",r.may],["DEF. MENORES:",r.men],["TOTAL DEFECTOS:",r.def],["% FALLAS:",r.fallas+"%"]].map(([k,v])=>`<tr style="height:3.4mm"><td class="q-r q-b" style="border-right:0">${k}</td><td class="q-b" style="font-size:7pt">${Q(v)}</td></tr>`).join("")}</table><div style="text-align:center;font-size:5.6pt;margin-top:.6mm">Mayor 2.5 Ac/Re: ${r.acM}/${r.reM} · Menor 4.0 Ac/Re: ${r.acm}/${r.rem}</div>
+ const plan=`<div style="text-align:center;font-weight:bold;font-size:6.4pt;letter-spacing:.1em;margin-top:1.5mm">PLAN DE MUESTREO : AQL 2.5 ESTÁNDAR.</div><table style="width:74%;margin:.8mm auto 0;font-size:6pt"><colgroup><col style="width:56%"><col></colgroup>${[["LOTE:",r.lote],["MUESTRA:",r.mue],...(r.r100?[["REVISIÓN:","AL 100 %"]]:[]),["DEF. MAYORES:",r.may],["DEF. MENORES:",r.men],["TOTAL DEFECTOS:",r.def],["% FALLAS:",r.fallas+"%"]].map(([k,v])=>`<tr style="height:3.4mm"><td class="q-r q-b" style="border-right:0">${k}</td><td class="q-b" style="font-size:7pt">${Q(v)}</td></tr>`).join("")}</table><div style="text-align:center;font-size:5.6pt;margin-top:.6mm">Mayor 2.5 Ac/Re: ${r.acM}/${r.reM} · Menor 4.0 Ac/Re: ${r.acm}/${r.rem}</div>
   <table style="width:84%;margin:1.2mm auto 0;font-size:5.6pt"><colgroup><col style="width:7%"><col><col style="width:10%"><col style="width:10%"><col style="width:12%"></colgroup><tr><td colspan="2" class="q-b" style="border:0">CHECKLIST</td><td style="border:0" class="q-b">☑</td><td style="border:0" class="q-b">☒</td><td style="border:0" class="q-b">OBS</td></tr>${CHECK.map((n,i)=>{const v=ck[i];return`<tr style="height:3mm"><td>${i+1}</td><td>${Q(n)}:</td><td class="q-b">${v==="OK"?"X":""}</td><td class="q-b">${v==="X"?"X":""}</td><td class="q-b">${v==="OBS"?"X":""}</td></tr>`}).join("")}</table>
   <table style="width:84%;margin:1.6mm auto 0;font-size:7pt"><colgroup><col><col style="width:5%"><col style="width:22%"></colgroup><tr style="height:4mm"><td class="q-b">APROBADO</td><td style="border:0"></td><td class="q-b" style="font-size:9pt">${r.rej?"":"X"}</td></tr><tr style="height:4mm"><td class="q-b">RECHAZADO</td><td style="border:0"></td><td class="q-b" style="font-size:9pt">${r.rej?"X":""}</td></tr></table>`;
  h+=`<table class="q-nb" style="margin-top:1.5mm"><colgroup><col style="width:32%"><col style="width:34%"><col style="width:34%"></colgroup><tr><td style="vertical-align:top;padding:0 .8mm">${BLK("MATERIAL TELA (MT)",G.MT,"MT",2)+BLK("AVIOS (AV)",G.AV,"AV",2)+plan}</td>
@@ -2870,7 +2878,7 @@ function invRender(){const q=up($("invQ").value||"").trim(),f=$("invRes").value,
   const L=all.filter(r=>(!f||(f==="R")===!!r.rej)&&(!fc||(up(r.cli||"")||"(SIN CLIENTE)")===fc)&&(!q||up([r.of,r.art,r.cli,r.color,r.tal,r.proc,r.lin,dmy(r.fecha)].join(" ")).includes(q)));
   const nr=all.filter(r=>r.rej).length;$("invSub").textContent=INV.t?`${all.length} hoja${all.length===1?"":"s"} · ${all.length-nr} aprobada${all.length-nr===1?"":"s"} · ${nr} rechazada${nr===1?"":"s"}`:"";
   $("invList").innerHTML=L.length?L.slice(0,INV_N).map(r=>`<article class="item${r.rej?" rej":""}"><div class="t"><b>OF ${esc(r.of||"—")} · ${esc(r.art||"—")}</b> <span class="pill ${r.rej?"bad":"ok"}">${r.rej?"RECHAZADO":"APROBADO"}</span></div>
-   <div class="m">${ks.length>1?"<b>"+esc(r.cli||"")+"</b> · ":""}${dmy(r.fecha)}${r.color?" · "+esc(title(r.color)):""}${r.tal||r.proc?" · "+esc(title(r.tal||r.proc)):""}${r.lin?" · Línea "+esc(title(r.lin)):""}${r.lote?" · Lote "+esc(r.lote):""}${r.mue?" · Muestra "+esc(r.mue):""}</div>
+   <div class="m">${ks.length>1?"<b>"+esc(r.cli||"")+"</b> · ":""}${dmy(r.fecha)}${r.color?" · "+esc(title(r.color)):""}${r.tal||r.proc?" · "+esc(title(r.tal||r.proc)):""}${r.lin?" · Línea "+esc(title(r.lin)):""}${r.lote?" · Lote "+esc(r.lote):""}${r.mue?" · Muestra "+esc(r.mue)+(r.r100?" (100 %)":""):""}</div>
    <div class="acts"><button type="button" class="btn sm" data-invv="${esc(r.id)}">👁 Ver PDF</button></div></article>`).join(""):`<div class="empty">${INV.t?(all.length?"No hay hojas con ese filtro.":"Aún no hay hojas de Auditoría Final."):"Cargando…"}</div>`;
   $("invMas").hidden=L.length<=INV_N}
 $("invQ").addEventListener("input",()=>{INV_N=60;invRender()});$("invRes").onchange=()=>{INV_N=60;invRender()};$("invCli").onchange=()=>{INV_N=60;invRender()};
@@ -3234,7 +3242,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v121";
+const APP_VER="cs-v122";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3244,6 +3252,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v122",f:"04/12/2026",it:[["aud","✅ Auditoría Final: casilla «Revisión al 100 %». Marca que se revisó toda la partida (la muestra pasa a ser el lote) y sale en el PDF; ya no hace falta escribirlo en las observaciones."],["aud","✍ Al enviar a firma, si la línea tiene supervisores asignados, el envío viene ya puesto en «Cualquier supervisor de la línea». Puedes cambiarlo o elegir «No enviar a firma»."],["sup","🔔 Supervisores: aviso cuando llega un reporte por firmar (banner rojo, sonido y vibración con la app abierta; activa «Avisos en este teléfono» para recibir también la notificación)."]]},
  {v:"cs-v121",f:"04/12/2026",it:[["adm","📊 «Completar mi Excel»: si el servidor aún no tiene reportes de ese formato (hoy Telas y Avíos), lo dice así en vez de «El libro ya está completo»."]]},
  {v:"cs-v120",f:"04/12/2026",it:[["adm","📊 «Completar mi Excel»: si los reportes del servidor no traen las columnas que tu libro necesita (hoy pasa con Segundas), la app lo avisa y no escribe nada, en vez de decir que no hay nada que agregar."]]},
  {v:"cs-v119",f:"04/12/2026",it:[["adm","🛠 «Completar mi Excel»: al cambiar el formato vuelve a aparecer el botón «Elegir Excel» (antes se ocultaba después de un resultado)."]]},
@@ -4583,6 +4592,51 @@ $("asList").addEventListener("click",async e=>{const b=e.target.closest("[data-a
   window.rutaManual=()=>{if(!S.admin||S.prueba)return false;const t=deHash();if(t&&permitido(t)){if(t!==S.tab)go(t,true);return true}return false};/* lo llama el manejador de «Atrás» (popstate) cuando el estado es nulo */
   /* si la sesión ya se restauró antes de que este bloque cargara (init corre antes), ir a la sección del link ahora */
   if(pedida&&S.admin){const d=pedida;pedida=null;if(d!==S.tab&&permitido(d))go(d)}
+})();
+
+/* ================= v122: alerta al supervisor cuando le llega un reporte por firmar =================
+   Mientras la app esté abierta (o en segundo plano) revisa cada minuto. Si hay reportes nuevos: banner rojo, sonido, vibración y,
+   si activó los avisos, notificación del teléfono. El aviso con la app CERRADA necesita un servidor de notificaciones push
+   (ver PLAN-ALERTAS-PUSH.md); el service worker ya sabe mostrarlas cuando existan. */
+(function(){
+  const K="sup_avisados";
+  const activo=()=>!!(S.sup&&S.token&&!S.admin&&!S.prueba);
+  let silencio=ls.get(K,null)===null;/* primera revisión en este teléfono: solo se marca lo que ya había */
+  const vistos=new Set(ls.get(K,[]));
+  let ultimaFirma="";
+  const guardar=()=>ls.set(K,[...vistos].slice(-400));
+  function pitido(){try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const c=new C();[880,660,880].forEach((f,i)=>{const o=c.createOscillator(),g=c.createGain();o.type="square";o.frequency.value=f;g.gain.value=.07;o.connect(g);g.connect(c.destination);o.start(c.currentTime+i*.24);o.stop(c.currentTime+i*.24+.17)})}catch(e){}}
+  function banner(n){let b=$("supAlerta");
+    if(!b){document.body.insertAdjacentHTML("beforeend",`<div id="supAlerta" role="alert" style="position:fixed;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top,0px));z-index:70;background:#c62828;color:#fff;border-radius:12px;padding:12px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 6px 24px #0008" hidden><b style="flex:1;font-size:15px" id="supAlertaTx"></b><button type="button" class="btn sm" id="supAlertaVer" style="background:#fff;color:#c62828">Ver</button><button type="button" class="btn ghost sm" id="supAlertaX" aria-label="Cerrar" style="color:#fff;border-color:#fff8">✕</button></div>`);
+      b=$("supAlerta");$("supAlertaX").onclick=()=>{b.hidden=true};
+      $("supAlertaVer").onclick=()=>{b.hidden=true;if(S.tab!=="home")go("home");setTimeout(()=>{const l=$("supCard");if(l)l.scrollIntoView({behavior:"smooth",block:"start"})},150)}}
+    $("supAlertaTx").textContent=`🔔 ${n} reporte${n===1?"":"s"} nuevo${n===1?"":"s"} por firmar`;b.hidden=false}
+  async function notificar(n){
+    try{if(navigator.vibrate)navigator.vibrate([250,120,250,120,500])}catch(e){}
+    pitido();
+    try{if("Notification" in window&&Notification.permission==="granted"&&navigator.serviceWorker){const reg=await navigator.serviceWorker.ready;
+      reg.showNotification("Calidad Samitex",{body:`${n} reporte${n===1?"":"s"} nuevo${n===1?"":"s"} por firmar`,tag:"firma-pendiente",renotify:true,requireInteraction:true,vibrate:[250,120,250,120,500],icon:"icon-192.png"})}}catch(e){}}
+  async function revisar(){
+    if(!activo())return;
+    try{const r=await call("supPendientes",S.token);if(!r||!r.ok)return;
+      const ids=(r.pend||[]).map(x=>x.id);const nuevos=ids.filter(id=>!vistos.has(id));
+      const firma=ids.join(",")+"|"+(r.hechos||[]).length;
+      ids.forEach(id=>vistos.add(id));guardar();
+      if(firma!==ultimaFirma){ultimaFirma=firma;SUP=r;if(!$("supCard").hidden)supRender()}
+            if(nuevos.length&&!silencio){banner(nuevos.length);notificar(nuevos.length)}silencio=false}
+    catch(e){}}
+  /* botón para activar las notificaciones del teléfono */
+  const sub=$("supSub");
+  if(sub&&"Notification" in window){
+    sub.insertAdjacentHTML("afterend",`<button type="button" class="btn ghost sm" id="supAvisos" hidden>🔔 Activar avisos en este teléfono</button>`);
+    const bt=$("supAvisos");
+    const estado=()=>{bt.hidden=Notification.permission!=="default"};
+    estado();
+    bt.onclick=async()=>{try{const p=await Notification.requestPermission();estado();toast(p==="granted"?"✔ Avisos activados":"No se activaron los avisos. Puedes cambiarlo en los ajustes del navegador.")}catch(e){toast("Este teléfono no permite avisos desde la app.")}}}
+  setInterval(()=>{if(activo())revisar()},60000);
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden&&activo())revisar()});
+  setTimeout(()=>{if(activo())revisar()},4000);
+  window.__supAviso={revisar,vistos};/* para pruebas */
 })();
 </script>
 </body></html>

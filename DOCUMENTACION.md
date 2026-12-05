@@ -5,7 +5,7 @@ App web instalable (PWA) del Departamento de Calidad de Samitex S.A. para regist
 - **App publicada:** https://departamento-calidad-samitex.github.io/calidad-samitex/
 - **Acceso de administradoras:** misma dirección con `?admin` (no compartir).
 - **Autora:** Karina Uscubilca Aguilar · Departamento de Calidad Samitex.
-- **Versión actual de la app:** ver `APP_VER` en `index.html` (al 04/12/2026: `cs-v121`).
+- **Versión actual de la app:** ver `APP_VER` en `index.html` (al 04/12/2026: `cs-v122`).
 
 ---
 
@@ -106,6 +106,7 @@ Bloques recientes importantes:
 | v108 / v109 | V°B° múltiple y V°B° sin dejar esperando |
 | v112 / v114 | Tarjeta «Descargar datos para Excel» (CSV por formato); cola de reportes fuera del navegador |
 | v115 | **Completar mi Excel**: la administradora elige su libro Excel y la app le da una copia con los reportes que faltan. Parchea solo el XML necesario dentro del ZIP (JSZip); nunca reescribe el libro original ni usa ExcelJS para escribir. Tablas dinámicas, gráficos, segmentadores y vínculos se conservan intactos. Formatos soportados: Segundas, Telas, Avíos |
+| v122 | **Auditoría Final**: casilla «Revisión al 100 %» (la muestra pasa a ser el lote, sale en el PDF y en las tarjetas; campo `r100` del registro; no sustituye las observaciones). **Enviar a firma**: si la línea tiene supervisores asignados, viene preseleccionado «Cualquier supervisor de la línea» (Auditoría Final y Proceso; `supTocado` respeta «No enviar a firma»). **Supervisores**: banner rojo, sonido, vibración y notificación local cuando llegan reportes por firmar (revisa cada minuto); `sw.js` ya maneja `push` y `notificationclick`. El aviso con la app cerrada y el envío a varios destinatarios requieren cambios en `Código.gs` (ver `PLAN-ALERTAS-PUSH.md`) |
 | v121 | «Completar mi Excel»: si el servidor aún no tiene reportes del formato (hoy **Telas** y **Avíos** en producción) muestra «Todavía no hay reportes…» en lugar de «El libro ya está completo» |
 | v120 | «Completar mi Excel» comprueba que el servidor entregue las columnas de la clave del formato; si faltan (hoy **Segundas**: faltan OF, NOMBRE DEFECTO y SEGUNDA — el servidor trae una fila por talla con columnas COSTURA/TELAS/MANCHA…, el libro una fila por defecto) avisa y no escribe nada. Auditoría Final sí coincide con el servidor |
 | v119 | «Completar mi Excel»: al cambiar el formato (o con «Elegir otro libro») vuelve el botón «Elegir Excel»; antes quedaba oculto tras un resultado |
