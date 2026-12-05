@@ -140,6 +140,11 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .sig{display:flex;flex-direction:column;gap:6px}
 .sig canvas{width:100%;height:130px;background:#fff;border:1px solid var(--base);border-radius:8px;touch-action:none;display:block}
 .sig .row{justify-content:space-between}
+/* v123: lo que falta se marca en su campo */
+.fmsg{color:var(--crit);font:600 13px var(--font-body);margin:4px 0 0;line-height:1.25}
+.fld.bad>input,.fld.bad>select,.fld.bad>textarea{border-color:var(--crit)!important;box-shadow:0 0 0 2px color-mix(in srgb,var(--crit) 30%,transparent)!important}
+.seg.bad{border-color:var(--crit);box-shadow:0 0 0 2px color-mix(in srgb,var(--crit) 30%,transparent)}
+.sig.bad canvas{border-color:var(--crit);box-shadow:0 0 0 2px color-mix(in srgb,var(--crit) 30%,transparent)}
 .note{font-size:13px;color:var(--fg2);background:var(--gold-soft);border-radius:8px;padding:10px 12px}
 .note.err{background:var(--crit-soft);color:var(--crit)}
 .note.ok{background:var(--good-soft);color:var(--good)}
@@ -557,7 +562,7 @@ nav.tabs:not([hidden]){animation:sbIn .55s cubic-bezier(.2,.7,.2,1) both}
 
       <div class="card">
         <h3>Firmas</h3>
-        <div class="sig"><div class="row"><b>Auditor de calidad</b><span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button type="button" class="btn sm" data-mifu="sA">✍ Usar mi firma</button><button type="button" class="btn ghost sm" data-mifg="sA">💾 Guardar</button><button type="button" class="btn ghost sm" data-clr="sA">Borrar</button></span></div><canvas id="sA" aria-label="Firma del auditor"></canvas></div>
+        <div class="sig"><div class="row"><b>Auditor de calidad</b><span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button type="button" class="btn sm" data-mifu="sA">✍ Usar mi firma</button><button type="button" class="btn ghost sm" data-mifg="sA">💾 Guardar mi firma</button><button type="button" class="btn ghost sm" data-clr="sA">Borrar</button></span></div><canvas id="sA" aria-label="Firma del auditor"></canvas></div>
         <label class="fld"><span>Responsable del taller</span><input id="fTalResp" placeholder="Nombre de quien firma por el taller"></label>
         <div class="sig"><div class="row"><b>Taller</b><button type="button" class="btn ghost sm" data-clr="sT">Borrar</button></div><canvas id="sT" aria-label="Firma del taller"></canvas></div>
         <p class="sub">El visto bueno del Jefe de Calidad / Gerencia de Producción se da desde el historial de la administradora.</p>
@@ -570,8 +575,9 @@ nav.tabs:not([hidden]){animation:sbIn .55s cubic-bezier(.2,.7,.2,1) both}
       </div>
       <p class="note err" id="fErr" hidden></p>
       <div class="note ok" id="fDone" hidden></div>
-      <button type="button" class="btn ghost sm" id="salir" style="align-self:center">Salir de mi cuenta en este celular</button>
     </form>
+    <!-- v123: «Salir» ya no está pegado a «Guardar reporte»; sale desde Inicio (salirHome), que dispara este botón -->
+    <button type="button" id="salir" hidden aria-hidden="true" tabindex="-1">Salir de mi cuenta en este celular</button>
   </section>
 
   <!-- ===== TABLERO (admin) ===== -->
@@ -931,11 +937,27 @@ async function enviarCola(manual){if(enviando||!cola().length)return;enviando=tr
   catch(x){}finally{enviando=false}
   if(ok)toast(`${ok} reporte${ok>1?"s":""} enviado${ok>1?"s":""} desde el celular`);else if(manual&&cola().length)toast("Aún sin señal. Se intentará de nuevo.")}
 addEventListener("online",()=>enviarCola());setInterval(()=>enviarCola(),60000);
-$("f").addEventListener("submit",async e=>{e.preventDefault();const f=S.form,err=$("fErr");err.hidden=true;$("fDone").hidden=true;
-  const miss=[["proc","Planta / Servicio"],["op","Costura / Acabado"],["fecha","Fecha"],["cli","Cliente"],["tal","Proveedor / taller"],["lin","Línea"],["lote","Lote"]].filter(([k])=>!String(f[k]||"").trim()).map(([,l])=>l);
-  if(!f.aud)miss.push("Auditor");
-  if(miss.length){err.textContent="Completa: "+miss.join(", ")+".";err.hidden=false;return}
-  if(!isSig(f.firmaA)&&!String(f.firmaA).startsWith("drive:")){err.textContent="Falta la firma del auditor.";err.hidden=false;return}
+/* v123: lo que falta se marca en su propio campo, con un mensaje claro, y se avisa todo junto (antes: una lista al pie y la firma aparte) */
+function quitaFalta(c){if(!c)return;c.classList.remove("bad");if(c._fm){c._fm.remove();c._fm=null}const i=c.matches&&c.matches("input,select,textarea")?c:c.querySelector&&c.querySelector("input,select,textarea");if(i)i.removeAttribute("aria-invalid")}
+function limpiaFaltas(root){(root||document).querySelectorAll(".bad").forEach(quitaFalta)}
+function marcaFaltas(items){let first=null;
+  items.forEach(it=>{const el=it.el;if(!el)return;const c=el.closest("label.fld,.seg,.sig")||el;if(c.classList.contains("bad"))return;
+    c.classList.add("bad");const m=document.createElement("p");m.className="fmsg";m.textContent=it.msg;
+    if(c.matches("label.fld")){c.appendChild(m);const i=c.querySelector("input,select,textarea");if(i)i.setAttribute("aria-invalid","true")}else c.insertAdjacentElement("afterend",m);
+    c._fm=m;if(!first||(first.compareDocumentPosition(c)&Node.DOCUMENT_POSITION_PRECEDING))first=c});
+  if(first)first.scrollIntoView({block:"center",behavior:"smooth"}); /* solo se sube a verlo: no se enfoca, porque «Cliente» abre su lista y el teclado taparía el mensaje */
+  return first}
+/* se quita la marca cuando ya se corrigió (al escribir, al elegir o al terminar el trazo), nunca al empezar a tocar: si no, el mensaje desaparece y el campo se corre bajo el dedo */
+["input","change"].forEach(t=>document.addEventListener(t,e=>{const c=e.target.closest&&e.target.closest(".bad");if(c)quitaFalta(c)},true));
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("button");const c=b&&b.closest(".seg.bad");if(c)quitaFalta(c)},true);
+document.addEventListener("pointerup",e=>{const c=e.target.closest&&e.target.closest(".sig.bad");if(c&&e.target.tagName==="CANVAS")quitaFalta(c)},true);
+function listaFaltas(L){return L.length>1?L.slice(0,-1).join(", ")+" y "+L[L.length-1]:L[0]}
+$("f").addEventListener("submit",async e=>{e.preventDefault();const f=S.form,err=$("fErr");err.hidden=true;$("fDone").hidden=true;limpiaFaltas($("f"));
+  const F=[["proc","Planta o Servicio",()=>document.querySelector('#f [data-k="proc"]'),"Elige Planta o Servicio"],["op","Costura o Acabado",()=>document.querySelector('#f [data-k="op"]'),"Elige Costura o Acabado"],["fecha","fecha",()=>$("fFecha"),"Falta la fecha"],["cli","cliente",()=>$("fCli"),"Falta el cliente"],["tal","proveedor o taller",()=>$("fTal"),"Falta el proveedor o taller"],["lin","línea (prenda)",()=>$("fLin"),"Falta la línea (prenda)"],["lote","lote",()=>$("fLote"),"Falta el lote (prendas)"]];
+  const miss=F.filter(([k])=>!String(f[k]||"").trim()).map(([,l,g,m])=>({l,el:g(),msg:m}));
+  if(!f.aud)miss.push({l:"auditor",el:null,msg:""});
+  if(!isSig(f.firmaA)&&!String(f.firmaA).startsWith("drive:"))miss.push({l:"firma del auditor",el:$("sA"),msg:"Falta tu firma: dibújala aquí o toca «Usar mi firma»"});
+  if(miss.length){const p=marcaFaltas(miss.filter(x=>x.el));err.textContent="Falta: "+listaFaltas(miss.map(x=>x.l))+(p?". Está marcado en rojo."  :".");err.hidden=false;toast("Falta completar "+miss.length+" dato"+(miss.length>1?"s":"")+": están marcados en rojo.");return}
   if(!S.editing&&f.fecha&&f.fecha!==today()&&!(await preguntar("Revisa la fecha",fwMsg(f.fecha),"Sí, enviar con "+dmy(f.fecha),"No, corregir la fecha"))){const x=$("fFecha");if(x){x.scrollIntoView({block:"center"});x.focus()}return}
   const p=payload(f),v=dictamen(f),bt=$("fSave");bt.disabled=true;bt.textContent="Armando PDF…";p.rec.geo=S.editing&&S.editSrc?(S.editSrc.geo||null):await geoForm();
   try{const im=await imgsDe(f,S.editing?f.id:null);p.pdf=await pdfDe({...p.rec,vb:S.editing&&S.editSrc?S.editSrc.vb:null},im)}catch(x){bt.disabled=false;bt.textContent=S.editing?"Guardar corrección":"Guardar reporte";err.textContent="No se pudo armar el PDF: "+(x&&x.message||x);err.hidden=false;return}
@@ -1204,7 +1226,7 @@ function renderHome(){if(S.tab!=="home")return;const L=conModulos(PROCS||PROC_DE
   const nom=S.me&&S.me.nombre?title(S.me.nombre).split(" ")[0]:"";$("homeHi").textContent=nom&&nom!=="—"?`Hola, ${nom}`:"Calidad Samitex";
   $("homeSub").textContent="Control de calidad · elige el proceso";
   $("procList").innerHTML=L.length?L.map(p=>{const bi=!!MODULOS[p.id],usable=bi||!!p.url;return`<button type="button" class="proc${usable&&p.activo?"":" off"}" data-p="${esc(p.id)}"><span class="ic">${esc(bi?MODULOS[p.id].ic:ini2(p.nombre))}</span><span><b>${esc(p.nombre)}</b><small>${esc(bi?MODULOS[p.id].cod+" · "+MODULOS[p.id].d:p.desc||"")}${bi&&!S.admin?" · "+(puedeE(p.id)?"ingreso de datos":"visualizador"):""}${usable?"":(p.desc?" · ":"")+"En preparación"}${p.activo?"":" · oculto para auditores"}</small></span></button>`}).join(""):`<div class="empty">No hay procesos activos.</div>`;
-  $("procAdm").hidden=!S.admin;$("admQuick").hidden=!(S.admin&&S.principal);pruebaCard();supCargar();renderClv();cargarVBAud();$("salirHome").hidden=!!S.admin||!!S.prueba;if(S.admin)renderProcEd()}
+  $("procAdm").hidden=!S.admin;$("admQuick").hidden=!(S.admin&&S.principal);pruebaCard();supCargar();renderClv();cargarVBAud();$("salirHome").hidden=!!S.prueba;if(S.admin)renderProcEd()}
 $("procList").onclick=e=>{const b=e.target.closest("[data-p]");if(!b)return;const p=(PROCS||PROC_DEF).find(x=>x.id===b.dataset.p);if(!p)return;
   if(abrirModulo(p.id))return;if(p.url){window.open(p.url,"_blank","noopener");return}toast("Este proceso aún está en preparación.")};
 function renderProcEd(){$("procEd").innerHTML=PED.map((p,i)=>`<div class="pe" data-i="${i}">
@@ -1456,7 +1478,7 @@ function renderMF(){const f=S.mf,M=MODULOS[f.mod];let h="";
    if(ty==="obs"){const [,l,k,n]=s;h+=`<div class="card"><h3>${l}</h3>${Array.from({length:n},(_,i)=>`<div class="obsrow"><span class="i">${i+1}</span><input data-o="${i}" value="${esc(f.obs[i]||"")}" aria-label="${esc(l)} ${i+1}"></div>`).join("")}</div>`}
    if(ty==="fotos")h+=`<div class="card"><h3>${s[1]}</h3><p class="sub">Hasta ${s[2]} fotos con la cámara o de la galería. Debajo de cada foto escribe el defecto u observación que muestra.</p><div class="photos cap" id="mfPhotos" data-max="${s[2]}"></div></div>`;
    if(ty==="res"){const sg=mfSugerido(f);h+=`<div class="card"><h3>${s[1]}</h3>${sg?`<p class="sub">Según los datos: <b>${sg}</b></p>`:""}<div class="seg wide" data-res="1">${s[2].map(o=>`<button type="button" data-v="${esc(o)}" aria-pressed="${(f.res||sg)===o}">${esc(title(o))}</button>`).join("")}</div></div>`}
-   if(ty==="firmas")h+=`<div class="card"><h3>Firmas</h3>${s[1].map(([k,l])=>`<div class="sig"><div class="row"><b>${esc(l)}</b><span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${k==="A"?'<button type="button" class="btn sm" data-mifu="A">✍ Usar mi firma</button><button type="button" class="btn ghost sm" data-mifg="A">💾 Guardar</button>':""}<button type="button" class="btn ghost sm" data-mclr="${k}">Borrar</button></span></div><canvas id="mf${k}" aria-label="Firma ${esc(l)}"></canvas></div>`).join("")}<p class="sub">El V°B° de la jefatura se da desde el historial de la administradora.</p></div>`});
+   if(ty==="firmas")h+=`<div class="card"><h3>Firmas</h3>${s[1].map(([k,l])=>`<div class="sig"><div class="row"><b>${esc(l)}</b><span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${k==="A"?'<button type="button" class="btn sm" data-mifu="A">✍ Usar mi firma</button><button type="button" class="btn ghost sm" data-mifg="A">💾 Guardar mi firma</button>':""}<button type="button" class="btn ghost sm" data-mclr="${k}">Borrar</button></span></div><canvas id="mf${k}" aria-label="Firma ${esc(l)}"></canvas></div>`).join("")}<p class="sub">El V°B° de la jefatura se da desde el historial de la administradora.</p></div>`});
   $("mfBody").innerHTML=h;renderMFPhotos();libBarRender();
   requestAnimationFrame(()=>{["A","T"].forEach(k=>{if($("mf"+k)){mpads[k]=mpads[k]&&mpads[k].cv===$("mf"+k)?mpads[k]:MPad(k);mpads[k].size();mpads[k].load(S.mf["firma"+k])}})})}
 function saveMF(){const f=S.mf;if(!f||S.mfEdit)return;if(!f.tIni)f.tIni=Date.now();if(LIBS[f.mod]&&LIBS[f.mod].ok&&!f._tmp){libSet(f.mod);libProg(f);return}ls.set("mf_"+f.mod,f)}
@@ -1737,10 +1759,12 @@ async function imgsDe(f,id){const tieneVB=!!((S.editing&&S.editSrc&&S.editSrc.vb
 /* ---- guardar formato genérico (con cola sin señal) ---- */
 $("mfForm").addEventListener("submit",async e=>{e.preventDefault();const f=S.mf,err=$("mfErr");err.hidden=true;$("mfDone").hidden=true;
   const req={telas:[["prov","Proveedor"],["fecha","Fecha"]],avios:[["prov","Proveedor"],["fecha","Fecha"]],corte:[...(S.mfEdit?[]:[["tcor","Tipo de corte"]]),["cli","Cliente"],["fecha","Fecha"],["lote","Lote auditado"]],segundas:[["fecha","Fecha"],["lin","Línea"]],proceso:[["cli","Cliente"],["lin","Línea"],["fecha","Fecha"],["cant","Cant. total"]],muestra:[["cli","Cliente"],["fecha","Fecha"]]}[f.mod]||[];
-  const miss=req.filter(([k])=>!String(f.c[k]||"").trim()).map(([,l])=>l);if(!f.c.aud)miss.push("Auditor");
-  if(f.mod==="proceso"&&!String(f.c.of||"").trim()&&!String(f.c.art||"").trim())miss.unshift("OF o artículo");
-  if(miss.length){err.textContent="Completa: "+miss.join(", ")+".";err.hidden=false;return}
-  if(!isSig(f.firmaA)&&!String(f.firmaA).startsWith("drive:")){err.textContent="Falta la firma del auditor.";err.hidden=false;return}
+  limpiaFaltas($("mfForm"));
+  const celdaMF=k=>document.querySelector('#mfBody [data-c="'+k+'"]')||document.querySelector('#mfBody [data-op="'+k+'"]')||(k==="tcor"?document.querySelector('#mfBody [data-sub]'):null);
+  const miss=req.filter(([k])=>!String(f.c[k]||"").trim()).map(([k,l])=>({l:l.toLowerCase(),el:celdaMF(k),msg:"Falta: "+l}));if(!f.c.aud)miss.push({l:"auditor",el:null,msg:""});
+  if(f.mod==="proceso"&&!String(f.c.of||"").trim()&&!String(f.c.art||"").trim())miss.unshift({l:"OF o artículo",el:celdaMF("of"),msg:"Escribe la OF o el artículo"});
+  if(!isSig(f.firmaA)&&!String(f.firmaA).startsWith("drive:"))miss.push({l:"firma del auditor",el:$("mfA"),msg:"Falta tu firma: dibújala aquí o toca «Usar mi firma»"});
+  if(miss.length){const p=marcaFaltas(miss.filter(x=>x.el));err.textContent="Falta: "+listaFaltas(miss.map(x=>x.l))+(p?". Está marcado en rojo.":".");err.hidden=false;toast("Falta completar "+miss.length+" dato"+(miss.length>1?"s":"")+": están marcados en rojo.");return}
   if(!S.mfEdit&&f.c.fecha&&f.c.fecha!==today()&&!(await preguntar("Revisa la fecha",fwMsg(f.c.fecha),"Sí, enviar con "+dmy(f.c.fecha),"No, corregir la fecha"))){const x=document.querySelector('#mfBody [data-c="fecha"]');if(x){x.scrollIntoView({block:"center"});x.focus()}return}
   const bt=$("mfSave");bt.disabled=true;bt.textContent="Armando PDF…";const wasEdit=!!S.mfEdit;let estado="ok",resp=null;
   try{const rec=mfRecord(f),im=await imgsDe(f,wasEdit?f.id:null);if(wasEdit&&S.mfSrc){rec.vb=S.mfSrc.vb||null}rec.geo=wasEdit&&S.mfSrc?(S.mfSrc.geo||null):await geoForm();
@@ -2332,8 +2356,8 @@ darVB=async function(r,b){if(S.prueba){toast("En modo prueba no se da V°B°.");
 const MIF_K="af_mifirma";
 function mifGet(){const o=ls.get(MIF_K,null);return o&&o.png&&o.nom&&S.me&&S.me.nombre&&o.nom===S.me.nombre?o.png:""}
 document.addEventListener("click",e=>{const u=e.target.closest("[data-mifu]"),g=e.target.closest("[data-mifg]");if(!u&&!g)return;const k=u?u.dataset.mifu:g.dataset.mifg,esMF=k==="A";
-  if(g){const src=esMF?(S.mf&&S.mf.firmaA):(S.form&&S.form.firmaA);if(!isSig(src)){toast("Primero dibuja tu firma en el recuadro.");return}if(!(S.me&&S.me.nombre)){toast("Ingresa con tu DNI para guardar tu firma.");return}ls.set(MIF_K,{nom:S.me&&S.me.nombre||"",png:src});toast("Firma guardada. La próxima vez toca «✍ Usar mi firma».");return}
-  const src=mifGet();if(!src){toast("Aún no guardaste tu firma: dibújala y toca «💾 Guardar».");return}
+  if(g){const src=esMF?(S.mf&&S.mf.firmaA):(S.form&&S.form.firmaA);if(!isSig(src)){toast("Primero dibuja tu firma en el recuadro.");return}if(!(S.me&&S.me.nombre)){toast("Ingresa con tu DNI para guardar tu firma.");return}ls.set(MIF_K,{nom:S.me&&S.me.nombre||"",png:src});toast("Tu firma quedó guardada en este celular. La próxima vez toca «✍ Usar mi firma».");return}
+  const src=mifGet();if(!src){toast("Aún no guardaste tu firma: dibújala y toca «💾 Guardar mi firma».");return}
   if(esMF){if(!S.mf)return;S.mf.firmaA=src;if(mpads.A)mpads.A.load(src);saveMF()}else{S.form.firmaA=src;pads.sA.load(src);saveDraft()}toast("Firma cargada ✔")});
 /* ================= v23: nombre del defecto en cada foto (Auditoría Final) + fotos rotuladas para WhatsApp */
 function afDefLista(){const L=Object.keys((S.form&&S.form.d)||{}).filter(c=>{const x=S.form.d[c];return x&&(x.M||x.m)}).map(c=>title((DEFS.get(c)||{}).n||c));return[...new Set(L)]}
@@ -3242,7 +3266,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v122";
+const APP_VER="cs-v123";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3252,6 +3276,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v123",f:"05/12/2026",it:[["aud","✅ Al guardar un reporte, lo que falta se marca en rojo en su propio campo (con su mensaje) y se avisa todo junto, incluida la firma; la pantalla sube sola al primero."],["aud","💾 El botón de la firma ahora dice «Guardar mi firma» (antes «Guardar»), para no confundirlo con «Guardar reporte»."],["aud","🚪 «Salir de mi cuenta» ya no está pegado a «Guardar reporte»: queda en Inicio, al final."]]},
  {v:"cs-v122",f:"04/12/2026",it:[["aud","✅ Auditoría Final: casilla «Revisión al 100 %». Marca que se revisó toda la partida (la muestra pasa a ser el lote) y sale en el PDF; ya no hace falta escribirlo en las observaciones."],["aud","✍ Al enviar a firma, si la línea tiene supervisores asignados, el envío viene ya puesto en «Cualquier supervisor de la línea». Puedes cambiarlo o elegir «No enviar a firma»."],["sup","🔔 Supervisores: aviso cuando llega un reporte por firmar (banner rojo, sonido y vibración con la app abierta; activa «Avisos en este teléfono» para recibir también la notificación)."]]},
  {v:"cs-v121",f:"04/12/2026",it:[["adm","📊 «Completar mi Excel»: si el servidor aún no tiene reportes de ese formato (hoy Telas y Avíos), lo dice así en vez de «El libro ya está completo»."]]},
  {v:"cs-v120",f:"04/12/2026",it:[["adm","📊 «Completar mi Excel»: si los reportes del servidor no traen las columnas que tu libro necesita (hoy pasa con Segundas), la app lo avisa y no escribe nada, en vez de decir que no hay nada que agregar."]]},
