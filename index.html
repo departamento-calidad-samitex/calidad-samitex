@@ -3233,7 +3233,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v115";
+const APP_VER="cs-v117";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3243,6 +3243,8 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v117",f:"04/12/2026",it:[["adm","📊 «Completar mi Excel» ya funciona con Auditoría Final (libro PLANTA Y SERVICIOS EXTERNOS): escribe primero en las filas en blanco que ya tiene tu tabla y solo agrega debajo si no alcanzan."]]},
+ {v:"cs-v116",f:"04/12/2026",it:[["adm","📂 Puedes elegir una carpeta para que los Excel completados se guarden ahí sin ventana de «Guardar como». Solo en Chrome o Edge de PC."]]},
  {v:"cs-v115",f:"04/12/2026",it:[["adm","📊 «Guardar en mi PC» rediseñado: elige tu libro de Excel y la app te da una copia con solo los reportes que le faltan. Tu archivo original no se modifica. Las tablas dinámicas, gráficos y segmentadores se conservan intactos."]]},
  {v:"cs-v114",f:"04/12/2026",it:[[["adm","aud"],"🛟 Los reportes ya no dependen del poco espacio del navegador: quedan guardados aparte y, si algo falla, la app avisa en vez de decir «listo»."]]},
  {v:"cs-v112",f:"04/12/2026",it:[["adm","⬇ Nueva tarjeta «Descargar datos para Excel» en Inicio: baja un CSV por formato (o todos) con todos los reportes. No modifica ningún archivo de tu PC."]]},
@@ -3708,25 +3710,38 @@ const COMPLETAR_FMTS={
     hojas:["DATA ","DATA","SEGUNDAS"],
     tablas:["Tabla153"],
     claveNatural:["FECHA","OF","ARTICULO","COLOR","TALLA","NOMBRE DEFECTO","SEGUNDA","Auditor"],
-    claveNaturalAlt:{DEFECTO:"NOMBRE DEFECTO",AUDITOR:"Auditor"}
+    claveNaturalAlt:{DEFECTO:"NOMBRE DEFECTO",AUDITOR:"Auditor"},
+    /* v117: la tabla trae filas en blanco ya preparadas (solo AÑO y fórmulas); se rellenan antes de agregar debajo */
+    filaReal:["FECHA","ARTICULO","OF"]
   },
   TELAS:{
     hojas:["DATA","TELAS"],
     tablas:["Tabla2"],
     claveNatural:["FECHA","PROVEEDOR","N INGRESO","STATUS"],
-    claveNaturalAlt:{"N° INGRESO":"N INGRESO","NINGRESO":"N INGRESO","NUMERO INGRESO":"N INGRESO","Nº INGRESO":"N INGRESO"}
+    claveNaturalAlt:{"N° INGRESO":"N INGRESO","NINGRESO":"N INGRESO","NUMERO INGRESO":"N INGRESO","Nº INGRESO":"N INGRESO"},
+    filaReal:["N° INGRESO","PROVEEDOR","CODIGO MATERIAL"]/* v117: filas en blanco preparadas (desde la ~1050 hasta la ~4373) */
   },
   AVIOS:{
     hojas:["DATA","AVIOS"],
     tablas:["Tabla2"],
     claveNatural:["FECHA","PROVEEDOR","MATERIAL","CANT REVISADA","STATUS"],
     claveNaturalAlt:{"CANTIDAD REVISADA":"CANT REVISADA","CANT. REVISADA":"CANT REVISADA","CANTREVISADA":"CANT REVISADA"}
+  },
+  /* v117: Auditoría Final contra «PLANTA Y SERVICIOS EXTERNOS». Sin columna ID APP: se compara por clave natural.
+     La tabla viene con filas en blanco ya preparadas al final (AÑO/MES/CONTROL puestos): primero se rellenan esas
+     (filaReal = columnas que, si están vacías, indican que la fila aún no es un reporte) y solo si no alcanzan se agrega. */
+  FINAL:{
+    hojas:["DATA"],
+    tablas:["Tabla2"],
+    claveNatural:["FECHA AUDITORIA","OF","ARTICULO","COLOR","N° DE AUDITORIA","LOTE"],
+    claveNaturalAlt:{},
+    filaReal:["OF"]
   }
 };
-const COMPLETAR_NO_SOPORTADOS=["FINAL","CORTE","PRIMERA MUESTRA","PROCESO"];
+const COMPLETAR_NO_SOPORTADOS=["CORTE","PRIMERA MUESTRA","PROCESO"];
 
 /* --- Utilidades de normalización --- */
-const cNorm=s=>String(s==null?"":s).normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/\s+/g," ").trim().toUpperCase();
+const cNorm=s=>String(s==null?"":s).normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/\u00ba/g,"\u00b0").replace(/\s+/g," ").trim().toUpperCase();
 const cFechaNorm=v=>{
   if(v==null||v==="")return"";
   const s=String(v).trim();
@@ -3857,9 +3872,9 @@ function cCeldaXml(col,fila,valor,formulaInfo,estiloCol,colConv){
     return`<c r="${ref}"${sAttr}><f>${cEscXml(f)}</f></c>`}
   /* Valor normal (inlineStr no ejecuta fórmulas: manual 7.3 se cumple sin prefijo) */
   const v=cLimpiar(String(valor==null?"":valor));
-  if(v==="")return`<c r="${ref}"/>`;
   const cv=colConv&&colConv[col];
   const sAttr=estiloCol[col]?` s="${estiloCol[col]}"`:(cv&&cv.s?` s="${cv.s}"`:"");
+  if(v==="")return`<c r="${ref}"${sAttr}/>`;
   /* Convención de la columna: si las filas existentes guardan texto, escribir texto */
   if(cv&&cv.tipo==="texto"){
     return`<c r="${ref}" t="inlineStr"${sAttr}><is><t${/^\s|\s$/.test(v)?' xml:space="preserve"':""}>${cEscXml(v)}</t></is></c>`}
@@ -3882,7 +3897,7 @@ function cClaveSrv(fila,cabSrv,campos,alts){
       for(const[k,v]of Object.entries(alts||{}))if(cNorm(v)===cNorm(c)){idx=cabSrv.findIndex(h=>cNorm(h)===cNorm(k));if(idx>=0)break}}
     if(idx<0)return"";
     const v=fila[idx];
-    if(cNorm(c)==="FECHA")return cFechaNorm(v);
+    if(/^FECHA\b/.test(cNorm(c)))return cFechaNorm(v);
     return cValNorm(v)}).join("|")}
 
 /* --- Construir la firma de clave natural de una fila del libro --- */
@@ -3892,7 +3907,7 @@ function cClaveLib(celdas,colMap,campos,alts){
     if(col==null){for(const[k,v]of Object.entries(alts||{}))if(cNorm(v)===cn||cNorm(k)===cn){col=colMap[cNorm(v)]||colMap[cNorm(k)];if(col!=null)break}}
     if(col==null)return"";
     const v=celdas[col]||"";
-    if(cn==="FECHA")return cFechaNorm(v);
+    if(/^FECHA\b/.test(cn))return cFechaNorm(v);
     return cValNorm(v)}).join("|")}
 
 /* ============================================================
@@ -3980,34 +3995,40 @@ async function completarLibroExcel(archivo,formato){
   /* Verificar si tiene columna ID APP */
   const colIdApp=colMap["ID APP"]||colMap["IDAPP"]||null;
 
-  /* --- Extraer estilos, fórmulas y convención (texto vs numérico) de las filas existentes --- */
-  const ultimaFilaXml=filasBloques[filaUltDato];
-  const formulas=ultimaFilaXml?cFormulasUltimaFila(ultimaFilaXml):{};
-  /* Estilos: extraer s="N" de cada celda de la última fila */
-  const estiloCol={};
-  if(ultimaFilaXml){
-    const sRe=/<c\s+r="([A-Z]+)\d+"([^>]*)/g;let sx;
-    while((sx=sRe.exec(ultimaFilaXml))!==null){
-      const sM=sx[2].match(/\bs="(\d+)"/);
-      if(sM)estiloCol[sx[1]]=sM[1]}}
-  /* Convención de cada columna (últimas ~50 filas con valor): texto o numérico */
-  const colConv=cDetectarConv(filasBloques,ss,colIni,colFin,filaDatos,filaUltDato);
-
   /* --- Leer las filas existentes del libro y construir el mapa de claves --- */
+  /* Si el formato declara filaReal (FINAL), una fila cuenta como reporte solo si esas columnas tienen dato;
+     las filas en blanco que la tabla trae preparadas no cuentan y se rellenan primero. */
+  const colsReal=(cfg.filaReal||[]).map(n=>colMap[cNorm(n)]).filter(Boolean);
   const libClaves=[];/* [{clave, tieneId, idApp}] */
   const libFilas=[];/* para contar */
+  let ultimaReal=0;
   for(let r=filaDatos+1;r<=filaUltDato;r++){
     const rx=filasBloques[r];
     if(!rx)continue;
     const celdas=cLeerFila(rx,ss);
     /* ¿Tiene algún dato? */
     let alguno=false;
-    for(let c=colIni;c<=colFin;c++)if(celdas[c]&&String(celdas[c]).trim()){alguno=true;break}
+    if(colsReal.length)alguno=colsReal.some(c=>celdas[c]&&String(celdas[c]).trim());
+    else for(let c=colIni;c<=colFin;c++)if(celdas[c]&&String(celdas[c]).trim()){alguno=true;break}
     if(!alguno)continue;
-    libFilas.push(r);
+    libFilas.push(r);ultimaReal=r;
     const idApp=colIdApp?cValNorm(celdas[colIdApp]):"";
     const clave=cClaveLib(celdas,colMap,cfg.claveNatural,cfg.claveNaturalAlt);
     libClaves.push({clave,tieneId:!!idApp,idApp})}
+
+  /* --- Fila modelo (última con reporte): de ahí salen estilos, fórmulas y convención (texto vs numérico) --- */
+  const filaModelo=colsReal.length?(ultimaReal||filaUltDato):filaUltDato;
+  const ultimaFilaXml=filasBloques[filaModelo];
+  const formulas=ultimaFilaXml?cFormulasUltimaFila(ultimaFilaXml):{};
+  /* Estilos: extraer s="N" de cada celda de la fila modelo */
+  const estiloCol={};
+  if(ultimaFilaXml){
+    const sRe=/<c\s+r="([A-Z]+)\d+"([^>]*)/g;let sx;
+    while((sx=sRe.exec(ultimaFilaXml))!==null){
+      const sM=sx[2].match(/\bs="(\d+)"/);
+      if(sM)estiloCol[sx[1]]=sM[1]}}
+  /* Convención de cada columna (últimas ~5 filas con valor): texto o numérico */
+  const colConv=cDetectarConv(filasBloques,ss,colIni,colFin,filaDatos,filaModelo);
 
   /* --- Traer datos del servidor --- */
   const r=await admin("adminExcelHojas");
@@ -4070,8 +4091,13 @@ async function completarLibroExcel(archivo,formato){
 
   if(!faltantes.length)return{ok:true,blob:null,resumen:{yaEstaban:libFilas.length,agregadas:0,rangoFechas:"",avisos:avisos.length?avisos:["El libro ya tiene todos los reportes."]}};
 
+  /* --- Filas en blanco ya preparadas en la tabla (solo formatos con filaReal): se rellenan antes de agregar --- */
+  const huecos=[];
+  if(colsReal.length){for(let r=ultimaReal+1;r<=filaUltDato;r++){if(filasBloques[r]&&/^<row\b[^>]*\/>/.test(filasBloques[r]))break;huecos.push(r)}}/* una fila que Excel no guardó (vacía del todo) también cuenta como hueco */
+  const nRell=Math.min(faltantes.length,huecos.length);
+  const N=faltantes.length-nRell;/* filas que sí hay que agregar debajo de la tabla */
+  const primeraFilaNueva=filaUltDato+1;
   /* --- Verificar que las filas a mover no causan conflicto con referencias externas --- */
-  const N=faltantes.length;
   /* Buscar referencias a la hoja en otras partes (formato: 'DATA '! o DATA!) */
   const hojaEsc=hoja.name.replace(/'/g,"''");
   const refPat=new RegExp("'?"+hojaEsc.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"'?!\\$?[A-Z]+\\$?(\\d+)","gi");
@@ -4085,7 +4111,7 @@ async function completarLibroExcel(archivo,formato){
       (path.startsWith("xl/charts/")||path.startsWith("xl/worksheets/")||path==="xl/workbook.xml"))
       partesARevisar.push(path)}
 
-  for(const path of partesARevisar){
+  if(N>0)for(const path of partesARevisar){
     const contenido=await zip.file(path).async("string");
     let refMatch;
     while((refMatch=refPat.exec(contenido))!==null){
@@ -4097,54 +4123,65 @@ async function completarLibroExcel(archivo,formato){
 
   /* --- Construir las filas XML nuevas --- */
   const nuevasXml=[];
-  const primeraFilaNueva=filaUltDato+1;
   let fechaMin="",fechaMax="";
+  const colFecha=colMap["FECHA"]||colMap["FECHA AUDITORIA"];
+  const colASrv={};/* columna del libro → índice en el servidor */
+  for(const[si,cl]of Object.entries(mapSrvALib))if(colASrv[cl]==null)colASrv[cl]=Number(si);
+  const spansM=cabRow.match(/spans="([^"]*)"/);
+  const spansAttr=spansM?` spans="${spansM[1]}"`:"";
+  const dyM=ultimaFilaXml&&ultimaFilaXml.match(/x14ac:dyDescent="([^"]*)"/);
+  const dyAttr=dyM?` x14ac:dyDescent="${dyM[1]}"`:"";
 
-  faltantes.forEach((idx,i)=>{
-    const fila=filasSrv[idx];
-    const filaNum=primeraFilaNueva+i;
-    const celdas=[];
+  /* Celdas de una fila. exCeldas = celdas que ya tiene una fila en blanco de la tabla (se conservan sus fórmulas y su formato). */
+  const armarCeldas=(fila,filaNum,exCeldas)=>{
     const idSrv=iIdSrv>=0?String(fila[iIdSrv]||""):"";
-
+    const estRow=Object.assign({},estiloCol);
+    if(exCeldas)for(const[k,x]of Object.entries(exCeldas)){const sm=x.match(/^<c\b[^>]*?\bs="(\d+)"/);if(sm)estRow[k]=sm[1]}
+    const celdas=[];
     for(let c=colIni;c<=colFin;c++){
-      const colLetra=cNumCol(c);
-      /* Si es columna de fórmula, poner la fórmula ajustada */
-      if(colsFormula.has(colLetra)){
-        celdas.push(cCeldaXml(colLetra,filaNum,null,formulas,estiloCol,colConv));
-        continue}
-      /* Buscar el valor del servidor para esta columna */
-      let val="";
-      for(const[si,cl]of Object.entries(mapSrvALib)){
-        if(cl===c){val=fila[Number(si)];break}}
-      /* ID APP: poner el del servidor */
+      const colLetra=cNumCol(c),ex=exCeldas&&exCeldas[colLetra];
+      /* la fila en blanco ya trae su fórmula: se respeta (sin el valor viejo, Excel la recalcula al abrir) */
+      if(ex&&/<f[\s>\/]/.test(ex)){celdas.push(ex.replace(/<v>[\s\S]*?<\/v>/,""));continue}
+      if(colsFormula.has(colLetra)){celdas.push(cCeldaXml(colLetra,filaNum,null,formulas,estRow,colConv));continue}
+      let val=colASrv[c]!=null?fila[colASrv[c]]:"";
       if(c===colIdApp&&idSrv)val=idSrv;
-      celdas.push(cCeldaXml(colLetra,filaNum,val,null,estiloCol,colConv))}
+      celdas.push(cCeldaXml(colLetra,filaNum,val,null,estRow,colConv))}
+    return celdas.join("")};
 
-    /* Rastrear rango de fechas (comparar como aaaa/mm/dd para orden correcto) */
-    const colFecha=colMap["FECHA"];
-    if(colFecha){
-      const idxFecha=Object.entries(mapSrvALib).find(([si,cl])=>cl===colFecha);
-      if(idxFecha){
-        const fv=cFechaNorm(fila[Number(idxFecha[0])]);
-        const dm=fv&&fv.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
-        const fvOrd=dm?dm[3]+dm[2]+dm[1]:fv;
-        const m2=fechaMin&&fechaMin.match(/^(\d{2})\/(\d{2})\/(\d{4})$/),minOrd=fechaMin?(m2?m2[3]+m2[2]+m2[1]:fechaMin):"";
-        const m3=fechaMax&&fechaMax.match(/^(\d{2})\/(\d{2})\/(\d{4})$/),maxOrd=fechaMax?(m3?m3[3]+m3[2]+m3[1]:fechaMax):"";
-        if(fvOrd&&(!fechaMin||fvOrd<minOrd))fechaMin=fv;
-        if(fvOrd&&(!fechaMax||fvOrd>maxOrd))fechaMax=fv}}
+  /* Rango de fechas de lo que se agrega (comparar como aaaa/mm/dd para orden correcto) */
+  faltantes.forEach(idx=>{
+    if(colFecha==null||colASrv[colFecha]==null)return;
+    const fv=cFechaNorm(filasSrv[idx][colASrv[colFecha]]);
+    const dm=fv&&fv.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    const fvOrd=dm?dm[3]+dm[2]+dm[1]:fv;
+    const m2=fechaMin&&fechaMin.match(/^(\d{2})\/(\d{2})\/(\d{4})$/),minOrd=fechaMin?(m2?m2[3]+m2[2]+m2[1]:fechaMin):"";
+    const m3=fechaMax&&fechaMax.match(/^(\d{2})\/(\d{2})\/(\d{4})$/),maxOrd=fechaMax?(m3?m3[3]+m3[2]+m3[1]:fechaMax):"";
+    if(fvOrd&&(!fechaMin||fvOrd<minOrd))fechaMin=fv;
+    if(fvOrd&&(!fechaMax||fvOrd>maxOrd))fechaMax=fv});
 
-    /* Copiar atributos de fila del modelo (última fila de datos): spans, x14ac:dyDescent, etc. */
-    const spansM=cabRow.match(/spans="([^"]*)"/);
-    const spansAttr=spansM?` spans="${spansM[1]}"`:"";
-    const dyM=ultimaFilaXml&&ultimaFilaXml.match(/x14ac:dyDescent="([^"]*)"/);
-    const dyAttr=dyM?` x14ac:dyDescent="${dyM[1]}"`:"";
-    nuevasXml.push(`<row r="${filaNum}"${spansAttr}${dyAttr}>${celdas.join("")}</row>`)});
+  /* 1) Filas en blanco de la tabla que se rellenan (se reemplaza la fila, sin mover nada) */
+  const rellenar=[];
+  faltantes.slice(0,nRell).forEach((idx,i)=>{
+    const rn=huecos[i],orig=filasBloques[rn]||null,ex={};
+    if(orig){const cRe=/<c\s+r="([A-Z]+)\d+"[^>]*?(?:\/>|>[\s\S]*?<\/c>)/g;let cm;
+      while((cm=cRe.exec(orig))!==null)ex[cm[1]]=cm[0]}
+    const abre=orig?orig.match(/^<row\b[^>]*>/)[0]:`<row r="${rn}"${spansAttr}${dyAttr}>`;
+    rellenar.push({rn,orig,nuevo:abre+armarCeldas(filasSrv[idx],rn,ex)+"</row>"})});
+  /* 2) Filas que se agregan debajo de la tabla */
+  faltantes.slice(nRell).forEach((idx,i)=>{
+    const filaNum=primeraFilaNueva+i;
+    nuevasXml.push(`<row r="${filaNum}"${spansAttr}${dyAttr}>${armarCeldas(filasSrv[idx],filaNum,null)}</row>`)});
 
   /* --- Renumerar filas posteriores y insertar las nuevas --- */
   const desplazamiento=N;
   /* replace seguro: no interpreta $& ni $` en el reemplazo (los datos pueden tenerlos) */
   const sRepl=(hay,viejo,nuevo)=>{const i=hay.indexOf(viejo);return i<0?hay:hay.slice(0,i)+nuevo+hay.slice(i+viejo.length)};
   let sheetMod=sheetXml;
+  for(const f of rellenar){
+    if(f.orig){sheetMod=sRepl(sheetMod,f.orig,f.nuevo);continue}
+    /* fila que no existía en el XML: se inserta antes de la siguiente fila que sí exista (o al final de la hoja) */
+    const sig=Object.keys(filasBloques).map(Number).filter(x=>x>f.rn).sort((a,b)=>a-b)[0];
+    sheetMod=sig!=null?sRepl(sheetMod,`<row r="${sig}"`,f.nuevo+`<row r="${sig}"`):sRepl(sheetMod,"</sheetData>",f.nuevo+"</sheetData>")}
 
   /* Recolectar TODAS las filas que deben moverse (>= primeraFilaNueva):
      con totales: fila de totales y posteriores; sin totales: filas sueltas posteriores a la tabla */
@@ -4186,6 +4223,24 @@ async function completarLibroExcel(archivo,formato){
     const oldDim=dimM[1];
     const newDim=oldDim.replace(/(\d+)$/,String(maxFila));
     sheetMod=sheetMod.replace(dimRe,`<dimension ref="${newDim}"/>`)}
+
+  /* --- Ajustar sqref/ref en conditionalFormatting, ignoredErrors, dataValidations, etc. ---
+     Regla: una referencia de fila >= primeraFilaNueva se desplaza en N.
+     Los rangos de la tabla que terminan en filaUltDato se extienden para cubrir las filas nuevas. */
+  const cAjRef=(ref)=>ref.replace(/([A-Z]+)(\d+)/g,(m,c,r)=>{
+    const rn=Number(r);
+    if(rn>=1048576)return m;/* "hasta el final de la columna": no se toca (pasar de 1048576 invalida el libro) */
+    if(rn===filaUltDato)return c+Math.min(filaUltDato+N,1048576);/* extender con la tabla */
+    if(rn>=primeraFilaNueva)return c+Math.min(rn+N,1048576);/* desplazar */
+    return m});
+  /* Ajustar todos los atributos sqref= y ref= fuera de sheetData */
+  const sdEnd=sheetMod.indexOf("</sheetData>");
+  if(sdEnd>0){
+    const antes=sheetMod.slice(0,sdEnd);
+    let despues=sheetMod.slice(sdEnd);
+    despues=despues.replace(/\bsqref="([^"]*)"/g,(m,sq)=>'sqref="'+sq.replace(/[A-Z]+\d+(:[A-Z]+\d+)?/g,r=>cAjRef(r))+'"');
+    /* (ignoredError ya queda cubierto por la línea anterior: no volver a desplazarlo) */
+    sheetMod=antes+despues}
 
   /* --- Actualizar la tabla (ref y autoFilter) --- */
   let tablaMod=tablaXml;
@@ -4236,6 +4291,7 @@ async function completarLibroExcel(archivo,formato){
   return{ok:true,blob,nombre:nombreOut,resumen:{
     yaEstaban:libFilas.length,
     agregadas:faltantes.length,
+    rellenadas:nRell,
     rangoFechas,
     avisos,
     colsFormula:[...colsFormula].map(c=>colNombres[cColNum(c)]||c).filter(Boolean)}}}
@@ -4266,7 +4322,7 @@ async function completarLibroExcel(archivo,formato){
     <option value="SEGUNDAS">Reporte de Segundas</option>
     <option value="TELAS">Auditoría de Telas</option>
     <option value="AVIOS">Auditoría de Avíos</option>
-    <option value="FINAL" disabled>Auditoría Final (próximamente)</option>
+    <option value="FINAL">Auditoría Final</option>
     <option value="CORTE" disabled>Auditoría de Corte (próximamente)</option>
     <option value="PRIMERA MUESTRA" disabled>Primera Muestra (próximamente)</option>
   </select>
@@ -4307,6 +4363,7 @@ async function completarLibroExcel(archivo,formato){
   /* Función para restaurar el estado inicial del botón */
   const pcReset=()=>{
     pcBlob=null;pcNombre="";pcArchivo=null;
+    window._pcBlob=null;window._pcNombre="";
     btnElegir.textContent="Elegir Excel";btnElegir.className="btn ghost sm";
     btnElegir.onclick=()=>inputArch.click();
     btnElegir.disabled=!selFmt.value;
@@ -4348,10 +4405,12 @@ async function completarLibroExcel(archivo,formato){
         selFmt.disabled=false;
         return}
       pcBlob=res.blob;pcNombre=res.nombre;
+      window._pcBlob=pcBlob;window._pcNombre=pcNombre;
       const r=res.resumen;
       resumen.innerHTML=`<b>✔ Se agregaron ${r.agregadas} fila${r.agregadas===1?"":"s"}.</b><br>`
         +`Ya estaban: ${r.yaEstaban} · Nuevas: ${r.agregadas}`
         +(r.rangoFechas?` · Fechas: ${esc(r.rangoFechas)}`:"")
+        +(r.rellenadas?`<br><small>${r.rellenadas} se escribieron en filas en blanco que ya tenía tu tabla${r.agregadas>r.rellenadas?` y ${r.agregadas-r.rellenadas} se agregaron debajo`:""}.</small>`:"")
         +(r.colsFormula&&r.colsFormula.length?`<br><small>Columnas con fórmula (se rellenan al abrir en Excel): ${r.colsFormula.map(esc).join(", ")}</small>`:"")
         +(r.avisos.length?"<br><small>"+r.avisos.map(a=>"⚠ "+esc(a)).join("<br>")+"</small>":"");
       resumen.className="note ok";
@@ -4411,6 +4470,59 @@ pcGuardar=async function(usuario){if(PC_RUN)return;
   catch(e){$("pcMsg").textContent="⚠ "+String(e&&e.message||e);toast("No se pudo guardar.")}
   finally{PC_RUN=false;if(bt){bt.disabled=false;bt.textContent=t0}}};
 
+/* ================= v116: carpeta de guardado (showDirectoryPicker) para los Excel completados */
+/* Si el navegador soporta showDirectoryPicker, la usuaria puede elegir una carpeta donde se guardan
+   los Excel completados sin ventana de «Guardar como». El handle se persiste en IndexedDB (pcSet/pcGet).
+   Si no hay carpeta o el navegador no lo soporta, cae al <a download> normal. */
+(function(){
+  const box=$("pcCompletarBox");if(!box)return;
+  const hayAPI=typeof window.showDirectoryPicker==="function";
+  /* Insertar fila de carpeta después de pcElegirRow */
+  const elegirRow=$("pcElegirRow");if(!elegirRow)return;
+  elegirRow.insertAdjacentHTML("afterend",`<div class="pcRow" style="padding-left:14px" id="pcCarpetaRow"${hayAPI?"":" hidden"}>
+  <div class="t"><b>📂 Carpeta de guardado</b><small id="pcCarpetaNom">Sin elegir (se descarga normal)</small></div>
+  <button type="button" class="btn ghost sm" id="pcCarpetaBtn">Elegir carpeta</button>
+  <button type="button" class="btn ghost sm" id="pcCarpetaOlv" hidden title="Olvidar la carpeta">✕</button>
+</div>`);
+  async function carpetaCargar(){
+    const dh=await pcGet("dir_excel");
+    $("pcCarpetaNom").textContent=dh?dh.name:"Sin elegir (se descarga normal)";
+    $("pcCarpetaOlv").hidden=!dh}
+  carpetaCargar();
+  $("pcCarpetaBtn").onclick=async()=>{
+    try{const h=await showDirectoryPicker({mode:"readwrite",id:"cs_excel"});
+      await pcSet("dir_excel",h);carpetaCargar();toast("Carpeta elegida: "+h.name)}
+    catch(e){if(e&&e.name!=="AbortError")toast("No se pudo elegir la carpeta.")}};
+  $("pcCarpetaOlv").onclick=async()=>{await pcSet("dir_excel",null);carpetaCargar();toast("Carpeta olvidada")};
+
+  /* Sobrescribir el onclick de Descargar para usar la carpeta si está disponible */
+  const btnDesc=$("pcDescargar");if(!btnDesc)return;
+  const descOriginal=btnDesc.onclick;
+  btnDesc.onclick=async()=>{
+    /* Intentar guardar en la carpeta */
+    const dh=await pcGet("dir_excel");
+    if(!dh||!hayAPI){/* Caer al download normal */
+      if(typeof descOriginal==="function")descOriginal();return}
+    /* Pedir permiso si hace falta (dentro del gesto del usuario) */
+    try{
+      let perm=await dh.queryPermission({mode:"readwrite"});
+      if(perm==="prompt")perm=await dh.requestPermission({mode:"readwrite"});
+      if(perm!=="granted"){toast("Permiso denegado. Se descarga normal.");if(typeof descOriginal==="function")descOriginal();return}}
+    catch(e){toast("No se pudo acceder a la carpeta. Se descarga normal.");if(typeof descOriginal==="function")descOriginal();return}
+    /* Buscar nombre sin colisión */
+    const blob=window._pcBlob;const nombre=window._pcNombre;
+    if(!blob||!nombre){if(typeof descOriginal==="function")descOriginal();return}
+    let nomFinal=nombre,n=2;
+    const base=nombre.replace(/\.xlsx$/i,""),ext=".xlsx";
+    while(true){try{await dh.getFileHandle(nomFinal);nomFinal=base+" ("+n+")"+ext;n++}catch(e){break}}
+    /* Escribir */
+    try{const fh=await dh.getFileHandle(nomFinal,{create:true});
+      const w=await fh.createWritable();await w.write(blob);await w.close();
+      $("pcMsg")||toast("Guardado en «"+dh.name+"»: "+nomFinal);
+      const m=$("pcMsg");if(m)m.textContent="✔ Guardado en «"+dh.name+"»: "+nomFinal;
+      toast("✔ Guardado en «"+dh.name+"»")}
+    catch(e){toast("No se pudo guardar en la carpeta. Se descarga normal.");if(typeof descOriginal==="function")descOriginal()}}})();
+
 /* ================= v83: la administradora principal corrige el tipo de una marca de asistencia (con motivo) */
 const ACOR_MOT=["Se equivocó de botón al marcar","Marcó ingreso de jornada en vez de llegada a taller","Marcó llegada a taller en vez de ingreso de jornada","Marcó salida en vez de salida de taller","Marcó llegada en vez de salida de taller","Falla de señal o GPS al marcar","Olvidó marcar a tiempo"];
 function acorTalleres(cur){const L=[...new Set([...document.querySelectorAll("#lTal option")].map(o=>up(o.value||"")).concat(ASD.map(x=>up(x.taller||""))).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es"));if(cur&&!L.includes(up(cur)))L.unshift(up(cur));
@@ -4433,5 +4545,6 @@ $("asList").addEventListener("click",async e=>{const b=e.target.closest("[data-a
     if(mo.length<5){er.textContent="Escribe el motivo de la corrección.";er.hidden=false;return}
     g.disabled=true;try{const r=await admin("adminCorregirMarca",g.dataset.acorok,tipo,ta,h,mo);if(!r||!r.ok){er.textContent=(r&&r.msg)||"No se pudo corregir.";er.hidden=false;return}
       toast("Marca corregida: "+(ASLAB[r.tipo]||r.tipo)+" · "+r.hora);cargarAsisAdm()}catch(x){}finally{g.disabled=false}}});
+
 </script>
 </body></html>

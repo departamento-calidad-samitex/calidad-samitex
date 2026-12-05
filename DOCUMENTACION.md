@@ -5,7 +5,7 @@ App web instalable (PWA) del Departamento de Calidad de Samitex S.A. para regist
 - **App publicada:** https://departamento-calidad-samitex.github.io/calidad-samitex/
 - **Acceso de administradoras:** misma dirección con `?admin` (no compartir).
 - **Autora:** Karina Uscubilca Aguilar · Departamento de Calidad Samitex.
-- **Versión actual de la app:** ver `APP_VER` en `index.html` (al 03/12/2026: `cs-v111`).
+- **Versión actual de la app:** ver `APP_VER` en `index.html` (al 04/12/2026: `cs-v117`).
 
 ---
 
@@ -104,6 +104,10 @@ Bloques recientes importantes:
 | v106 | OF, artículo y color visibles en Reportes |
 | v107 / v110 / v111 | Avisos de firma de supervisora (solo Final y Proceso; firma en el recuadro cuenta) |
 | v108 / v109 | V°B° múltiple y V°B° sin dejar esperando |
+| v112 / v114 | Tarjeta «Descargar datos para Excel» (CSV por formato); cola de reportes fuera del navegador |
+| v115 | **Completar mi Excel**: la administradora elige su libro Excel y la app le da una copia con los reportes que faltan. Parchea solo el XML necesario dentro del ZIP (JSZip); nunca reescribe el libro original ni usa ExcelJS para escribir. Tablas dinámicas, gráficos, segmentadores y vínculos se conservan intactos. Formatos soportados: Segundas, Telas, Avíos |
+| v117 | «Completar mi Excel» soporta **Auditoría Final** (libro `PLANTA Y SERVICIOS EXTERNOS`, hoja `DATA`, `Tabla2`). Ese libro trae filas en blanco ya preparadas al final de la tabla: se escribe primero en ellas y solo se agrega debajo si no alcanzan (config `filaReal` del formato). Lo mismo en **Segundas** (1 172 filas en blanco entre la 4163 y la 5334, con solo AÑO y fórmulas) y **Telas** (de la ~1050 a la ~4373); antes los reportes nuevos caían debajo de esas filas vacías y «Ya estaban» las contaba como datos. Compara por clave natural (fecha, OF, artículo, color, N° de auditoría, lote) porque no tiene «ID APP». Las celdas vacías nuevas conservan el formato de la fila modelo. Probado en simulador con Excel real; la clave está por confirmar con Calidad |
+| v116 | Carpeta de guardado (showDirectoryPicker): los Excel completados se guardan sin ventana de «Guardar como» (solo Chrome/Edge de PC). Nunca sobrescribe: si el nombre existe guarda «(2)». Los rangos de formato condicional que terminan en la última fila de datos crecen con la tabla; los que llegan al final de la columna (1048576) no se tocan. Probado en simulador con Excel real (Segundas, Telas, Avíos): el libro abre sin reparar, conserva tablas dinámicas, gráficos y segmentadores, y al volver a procesar el resultado informa «el libro ya está completo». **Pendiente:** Corte y Primera Muestra (no tienen libro); probar «Elegir carpeta» en Chrome real; confirmar con artículos reales las columnas de fórmula (en el simulador dan `#N/D`/`#¡REF!` igual que el libro original). Detalle en `PLAN-EXCEL-COMPLETAR.md` (carpeta 13. CALIDAD) |
 
 ---
 
