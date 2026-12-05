@@ -469,7 +469,7 @@ nav.tabs:not([hidden]){animation:sbIn .55s cubic-bezier(.2,.7,.2,1) both}
       <div id="libDots" hidden style="text-align:center;letter-spacing:5px;font-size:13px;color:var(--gold-ink)"></div>
       <div class="card"><h3>✍ Firma de supervisor</h3><p class="sub">Elige qué supervisor de producción firma este reporte. Le llega a su app y lo firma en línea.</p><label class="fld full"><span>Supervisor</span><select id="mfSup"></select></label></div>
       <div class="row" style="flex-wrap:nowrap"><button class="btn ghost" type="button" id="mfCancel" hidden>Cancelar</button><button class="btn block" type="submit" id="mfSave">Guardar reporte</button></div>
-      <p class="note err" id="mfErr" hidden></p><div class="note ok" id="mfDone" hidden></div>
+      <p class="note err" id="mfErr" hidden role="alert"></p><div class="note ok" id="mfDone" hidden></div>
     </form>
   </section>
   <section id="v-firma" class="view" hidden style="flex-direction:column;gap:14px">
@@ -573,7 +573,7 @@ nav.tabs:not([hidden]){animation:sbIn .55s cubic-bezier(.2,.7,.2,1) both}
         <button class="btn ghost" type="button" id="fCancel" hidden>Cancelar</button>
         <button class="btn block" type="submit" id="fSave">Guardar reporte</button>
       </div>
-      <p class="note err" id="fErr" hidden></p>
+      <p class="note err" id="fErr" hidden role="alert"></p>
       <div class="note ok" id="fDone" hidden></div>
     </form>
     <!-- v123: «Salir» ya no está pegado a «Guardar reporte»; sale desde Inicio (salirHome), que dispara este botón -->
@@ -938,12 +938,12 @@ async function enviarCola(manual){if(enviando||!cola().length)return;enviando=tr
   if(ok)toast(`${ok} reporte${ok>1?"s":""} enviado${ok>1?"s":""} desde el celular`);else if(manual&&cola().length)toast("Aún sin señal. Se intentará de nuevo.")}
 addEventListener("online",()=>enviarCola());setInterval(()=>enviarCola(),60000);
 /* v123: lo que falta se marca en su propio campo, con un mensaje claro, y se avisa todo junto (antes: una lista al pie y la firma aparte) */
-function quitaFalta(c){if(!c)return;c.classList.remove("bad");if(c._fm){c._fm.remove();c._fm=null}const i=c.matches&&c.matches("input,select,textarea")?c:c.querySelector&&c.querySelector("input,select,textarea");if(i)i.removeAttribute("aria-invalid")}
+function quitaFalta(c){if(!c)return;c.classList.remove("bad");if(c._fm){c._fm.remove();c._fm=null}const i=c.matches&&c.matches("input,select,textarea")?c:c.querySelector&&c.querySelector("input,select,textarea");if(i){i.removeAttribute("aria-invalid");if((i.getAttribute("aria-describedby")||"").startsWith("fm"))i.removeAttribute("aria-describedby")}if(c.matches&&c.matches(".seg,.sig")&&(c.getAttribute("aria-describedby")||"").startsWith("fm"))c.removeAttribute("aria-describedby")}
 function limpiaFaltas(root){(root||document).querySelectorAll(".bad").forEach(quitaFalta)}
 function marcaFaltas(items){let first=null;
   items.forEach(it=>{const el=it.el;if(!el)return;const c=el.closest("label.fld,.seg,.sig")||el;if(c.classList.contains("bad"))return;
-    c.classList.add("bad");const m=document.createElement("p");m.className="fmsg";m.textContent=it.msg;
-    if(c.matches("label.fld")){c.appendChild(m);const i=c.querySelector("input,select,textarea");if(i)i.setAttribute("aria-invalid","true")}else c.insertAdjacentElement("afterend",m);
+    c.classList.add("bad");const m=document.createElement("p");m.className="fmsg";m.id="fm"+(marcaFaltas.n=(marcaFaltas.n||0)+1);m.textContent=it.msg;
+    if(c.matches("label.fld")){c.appendChild(m);const i=c.querySelector("input,select,textarea");if(i){i.setAttribute("aria-invalid","true");i.setAttribute("aria-describedby",m.id)}}else{c.insertAdjacentElement("afterend",m);c.setAttribute("aria-describedby",m.id)}
     c._fm=m;if(!first||(first.compareDocumentPosition(c)&Node.DOCUMENT_POSITION_PRECEDING))first=c});
   if(first)first.scrollIntoView({block:"center",behavior:"smooth"}); /* solo se sube a verlo: no se enfoca, porque «Cliente» abre su lista y el teclado taparía el mensaje */
   return first}
@@ -2922,7 +2922,7 @@ $("corHAct").onclick=()=>corHCargar(true);$("corHMas").onclick=()=>{CORH_N+=30;c
 function admRestaurar(AD){S.token=AD.tok;S.admin=true;S.principal=!!AD.principal;S.me={nombre:AD.nombre||""};$("role").textContent=AD.nombre?title(AD.nombre):"Administradora";$("role").className="role adm";
   $("fAud").readOnly=false;loadForm(ls.get("draft3",null)||blankForm());go("home");
   call("adminLista",AD.tok).catch(x=>{if(sesErr(x)){ls.set("af_adm",null);S.admin=false;S.token=null;go("adm");toast("Tu sesión de administradora venció. Ingresa de nuevo con tu código.")}})}
-{const _cs=cerrarSesion;cerrarSesion=function(){if(S.admin)ls.set("af_adm",null);return _cs.apply(this,arguments)}}
+{const _cs=cerrarSesion;cerrarSesion=function(){if(S.admin){ls.set("af_adm",null);if(!S.prueba){S.admin=false;S.principal=false}}const n=$("novOk"),d=n&&n.closest(".okdlg");if(d)d.remove();return _cs.apply(this,arguments)}}
 /* ================= v72: Auditoría de Proceso — la auditora firma una vez (se copia a todas sus hojas) y guarda/envía todas con un solo botón */
 const procLib=()=>!!(S.mf&&S.mf.mod==="proceso"&&typeof libOn==="function"&&libOn());
 function procFirmaTodas(){if(!procLib())return 0;const f=S.mf;let n=0;LIB.ids.forEach(id=>{const h=LIB.h[id];if(!h||id===f.id)return;let ch=false;
@@ -3266,7 +3266,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v123";
+const APP_VER="cs-v124";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3276,6 +3276,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v124",f:"05/12/2026",it:[["adm","🔒 Al cerrar sesión ya no queda abierto el panel de administración ni el aviso de novedades: la siguiente auditora que entre en ese celular ve solo lo suyo."],["aud","♿ Cuando falta un dato al guardar, el lector de pantalla ahora lee el aviso y cada campo marcado queda unido a su mensaje."]]},
  {v:"cs-v123",f:"05/12/2026",it:[["aud","✅ Al guardar un reporte, lo que falta se marca en rojo en su propio campo (con su mensaje) y se avisa todo junto, incluida la firma; la pantalla sube sola al primero."],["aud","💾 El botón de la firma ahora dice «Guardar mi firma» (antes «Guardar»), para no confundirlo con «Guardar reporte»."],["aud","🚪 «Salir de mi cuenta» ya no está pegado a «Guardar reporte»: queda en Inicio, al final."]]},
  {v:"cs-v122",f:"04/12/2026",it:[["aud","✅ Auditoría Final: casilla «Revisión al 100 %». Marca que se revisó toda la partida (la muestra pasa a ser el lote) y sale en el PDF; ya no hace falta escribirlo en las observaciones."],["aud","✍ Al enviar a firma, si la línea tiene supervisores asignados, el envío viene ya puesto en «Cualquier supervisor de la línea». Puedes cambiarlo o elegir «No enviar a firma»."],["sup","🔔 Supervisores: aviso cuando llega un reporte por firmar (banner rojo, sonido y vibración con la app abierta; activa «Avisos en este teléfono» para recibir también la notificación)."]]},
  {v:"cs-v121",f:"04/12/2026",it:[["adm","📊 «Completar mi Excel»: si el servidor aún no tiene reportes de ese formato (hoy Telas y Avíos), lo dice así en vez de «El libro ya está completo»."]]},
