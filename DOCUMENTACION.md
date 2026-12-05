@@ -5,7 +5,7 @@ App web instalable (PWA) del Departamento de Calidad de Samitex S.A. para regist
 - **App publicada:** https://departamento-calidad-samitex.github.io/calidad-samitex/
 - **Acceso de administradoras:** misma dirección con `?admin` (no compartir).
 - **Autora:** Karina Uscubilca Aguilar · Departamento de Calidad Samitex.
-- **Versión actual de la app:** ver `APP_VER` en `index.html` (al 04/12/2026: `cs-v119`).
+- **Versión actual de la app:** ver `APP_VER` en `index.html` (al 04/12/2026: `cs-v120`).
 
 ---
 
@@ -106,6 +106,7 @@ Bloques recientes importantes:
 | v108 / v109 | V°B° múltiple y V°B° sin dejar esperando |
 | v112 / v114 | Tarjeta «Descargar datos para Excel» (CSV por formato); cola de reportes fuera del navegador |
 | v115 | **Completar mi Excel**: la administradora elige su libro Excel y la app le da una copia con los reportes que faltan. Parchea solo el XML necesario dentro del ZIP (JSZip); nunca reescribe el libro original ni usa ExcelJS para escribir. Tablas dinámicas, gráficos, segmentadores y vínculos se conservan intactos. Formatos soportados: Segundas, Telas, Avíos |
+| v120 | «Completar mi Excel» comprueba que el servidor entregue las columnas de la clave del formato; si faltan (hoy **Segundas**: faltan OF, NOMBRE DEFECTO y SEGUNDA — el servidor trae una fila por talla con columnas COSTURA/TELAS/MANCHA…, el libro una fila por defecto) avisa y no escribe nada. Auditoría Final sí coincide con el servidor |
 | v119 | «Completar mi Excel»: al cambiar el formato (o con «Elegir otro libro») vuelve el botón «Elegir Excel»; antes quedaba oculto tras un resultado |
 | v118 | **Cada sección de la administradora tiene su propio link**: `?admin#/inicio`, `#/tablero`, `#/reportes`, `#/asistencia`, `#/tiempos` (solo la principal) y `#/equipo`. Atrás/adelante, recargar y cambiar el `#` a mano llevan a la sección (el manejador de «Atrás» llama a `rutaManual()`). Además `…/admin` y `…/admin/tablero` redirigen a `?admin#/tablero` (script al inicio del `<head>` y `404.html` para GitHub Pages). Con la sesión cerrada la sección pedida se abre al ingresar (previsto en el código; **sin probar** todavía). El simulador sirve `/admin/<sección>` |
 | v117 | «Completar mi Excel» soporta **Auditoría Final** (libro `PLANTA Y SERVICIOS EXTERNOS`, hoja `DATA`, `Tabla2`). Ese libro trae filas en blanco ya preparadas al final de la tabla: se escribe primero en ellas y solo se agrega debajo si no alcanzan (config `filaReal` del formato). Lo mismo en **Segundas** (1 172 filas en blanco entre la 4163 y la 5334, con solo AÑO y fórmulas) y **Telas** (de la ~1050 a la ~4373); antes los reportes nuevos caían debajo de esas filas vacías y «Ya estaban» las contaba como datos. Compara por clave natural (fecha, OF, artículo, color, N° de auditoría, lote) porque no tiene «ID APP». Las celdas vacías nuevas conservan el formato de la fila modelo. Probado en simulador con Excel real; la clave está por confirmar con Calidad |
