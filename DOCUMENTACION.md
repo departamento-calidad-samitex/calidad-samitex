@@ -5,7 +5,7 @@ App web instalable (PWA) del Departamento de Calidad de Samitex S.A. para regist
 - **App publicada:** https://departamento-calidad-samitex.github.io/calidad-samitex/
 - **Acceso de administradoras:** misma dirección con `?admin` (no compartir).
 - **Autora:** Karina Uscubilca Aguilar · Departamento de Calidad Samitex.
-- **Versión actual de la app:** ver `APP_VER` en `index.html` (al 07/12/2026: `cs-v128`).
+- **Versión actual de la app:** ver `APP_VER` en `index.html` (al 07/12/2026: `cs-v129`).
 
 ---
 
@@ -106,6 +106,7 @@ Bloques recientes importantes:
 | v108 / v109 | V°B° múltiple y V°B° sin dejar esperando |
 | v112 / v114 | Tarjeta «Descargar datos para Excel» (CSV por formato); cola de reportes fuera del navegador |
 | v115 | **Completar mi Excel**: la administradora elige su libro Excel y la app le da una copia con los reportes que faltan. Parchea solo el XML necesario dentro del ZIP (JSZip); nunca reescribe el libro original ni usa ExcelJS para escribir. Tablas dinámicas, gráficos, segmentadores y vínculos se conservan intactos. Formatos soportados: Segundas, Telas, Avíos |
+| v129 | **Carga de auditorias en papel**: cuando entra la administradora, el campo «Auditor» deja de ser texto libre y pasa a ser una lista con las auditoras registradas (`adminAuditores`), en Auditoria Final y en los seis formatos. Se mantiene «Otra (escribir)» para alguien ya no registrado. El `<input>` original no se reemplaza, se oculta, porque `loadForm()` sigue escribiendo en `$("fAud").value`. El reporte viaja con `origen` (`app`/`papel`) y `digitadoPor`; **el servidor todavia no guarda esas columnas** (falta en `Codigo.gs`). Para las auditoras no cambia nada: el campo sigue de solo lectura con su propio nombre. |
 | v128 | **Foto con la app de cámara del celular**: se quitó `capture="environment"` de `#fFoto` y `#mfFoto`, así el celular ofrece «Cámara / Galería / Archivos» (las auditoras pedían usar su cámara, la del navegador no tiene zoom ni flash). `#asisFoto` conserva `capture="user"` a propósito: forzar la cámara frontal es el control del selfie de asistencia. `shrink()` sigue bajando el lado mayor a 1024 px y ahora baja la calidad por pasos (.72 → .42) hasta que la foto no pase de ~220 KB. Medido: una foto de 12 MP de ruido puro (11,7 MB, peor caso imposible) queda en 205 KB; una foto normal, en ~14 KB. |
 | v127 | **Seguridad de sesión**: al cerrar sesión de administradora se limpia el estado en memoria (antes la siguiente auditora veía el panel de administración sin recargar) y se retira el aviso «Novedades». Origen: pruebas de `PRUEBAS-APP` (BUG-001, BUG-002 y BUG-004); además el resumen de faltantes se anuncia a lectores de pantalla y cada campo marcado queda enlazado a su mensaje. |
 | v126 | **Formularios**: lo que falta al guardar se marca en rojo en su propio campo con su mensaje (todo junto, firma incluida) y la pantalla sube al primero (Auditoría Final y los demás formatos); el botón de firma dice «Guardar mi firma»; «Salir de mi cuenta» sale del final de Auditoría Final y queda solo en Inicio. Origen: `PROPUESTA-UX-UI.md` (F1, F2, F3, F5). |

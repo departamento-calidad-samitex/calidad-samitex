@@ -3266,7 +3266,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v128";
+const APP_VER="cs-v129";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3276,6 +3276,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v129",f:"07/12/2026",it:[["adm","📝 Auditorías en papel: al llenar un formato, la administradora ahora **elige a la auditora de una lista** en vez de escribir el nombre. Así el mismo nombre deja de entrar escrito de cinco maneras. Si la persona ya no está registrada, queda la opción «Otra (escribir)»."]]},
  {v:"cs-v128",f:"07/12/2026",it:[["aud","📷 La foto ya no abre la camara del navegador: el celular pregunta si la quieres tomar con tu app de camara o elegirla de la galeria. Asi puedes tomarla con zoom y flash, mirarla, y recien subirla."]]},
  {v:"cs-v127",f:"07/12/2026",it:[["adm","🔒 Al cerrar sesión ya no queda abierto el panel de administración ni el aviso de novedades: la siguiente auditora que entre en ese celular ve solo lo suyo."],["aud","♿ Cuando falta un dato al guardar, el lector de pantalla ahora lee el aviso y cada campo marcado queda unido a su mensaje."]]},
  {v:"cs-v126",f:"07/12/2026",it:[["aud","✅ Al guardar un reporte, lo que falta se marca en rojo en su propio campo (con su mensaje) y se avisa todo junto, incluida la firma; la pantalla sube sola al primero."],["aud","💾 El botón de la firma ahora dice «Guardar mi firma» (antes «Guardar»), para no confundirlo con «Guardar reporte»."],["aud","🚪 «Salir de mi cuenta» ya no está pegado a «Guardar reporte»: queda en Inicio, al final."]]},
@@ -4623,6 +4624,101 @@ function fotoMsgErr(x){return String(x&&x.message)==="formato"
    for(const q of [.72,.6,.5,.42]){b64=c.toDataURL("image/jpeg",q).split(",")[1];if(b64.length<=MAX_B64)break}
    return b64}
   finally{URL.revokeObjectURL(url)}}}
+/* ================= v129: la administradora carga auditorías hechas en papel =================
+   El área hace auditorías en papel y después alguien las digita. Hasta ahora el campo «Auditor»
+   era texto libre (y solo editable por la administradora en Auditoría Final), así que el mismo
+   nombre entraba escrito de cinco maneras: en el histórico hay 58 valores distintos para FINAL,
+   incluido un «-». Ahora la administradora ELIGE de la lista de auditoras registradas, en
+   Auditoría Final y en todos los demás formatos.
+   «Otra (escribir)» queda para alguien que ya no esté registrado; no se pierde el caso.
+   Para las auditoras normales no cambia nada: siguen viendo su propio nombre y no lo pueden tocar.
+   El reporte viaja con `origen` ('app' o 'papel') y `digitadoPor`, para poder separar después lo
+   que entró por la app de lo que se digitó. El servidor todavía no guarda esas dos columnas:
+   hay que agregarlas en Código.gs (ver PLAN-MODELO-DATOS-CALIDAD.md, columna `origen`). */
+{
+const AUD_OTRA="__otra__";
+function audLista(actual){
+  const L=(typeof TEAM!=="undefined"&&TEAM.length?TEAM:[])
+    .filter(a=>a&&a.NOMBRE&&!["RECHAZADO","ELIMINADO"].includes(up(a.ESTADO||"")))
+    .map(a=>up(a.NOMBRE));
+  const v=up(actual||"");
+  return [...new Set(v&&v!=="-"?[v,...L]:L)].sort((a,b)=>a.localeCompare(b,"es"));
+}
+async function audTraer(){
+  if(typeof TEAM!=="undefined"&&TEAM.length)return;
+  try{TEAM=await admin("adminAuditores")}catch(e){}
+}
+/* Pone un <select> al lado del <input> de auditora y esconde el input.
+   NO se reemplaza el input: el resto del código sigue haciendo $("fAud").value = …
+   y si desapareciera, reventaría. */
+function audCambiar(inp,valor,alElegir){
+  if(!inp||!inp.parentElement)return null;
+  if(inp.dataset.audHecho){audPoner(inp,valor);return inp._audSel}
+  inp.dataset.audHecho="1";inp.hidden=true;inp.tabIndex=-1;
+  const sel=document.createElement("select");
+  sel.setAttribute("aria-label","Auditora que hizo la auditoría");
+  const txt=document.createElement("input");
+  txt.type="text";txt.placeholder="Nombre de la auditora";txt.hidden=true;
+  txt.autocapitalize="characters";txt.style.marginTop="6px";
+  txt.setAttribute("aria-label","Escribir el nombre de la auditora");
+  sel.addEventListener("change",()=>{
+    if(sel.value===AUD_OTRA){txt.hidden=false;txt.value="";alElegir("");setTimeout(()=>{try{txt.focus()}catch(e){}},30)}
+    else{txt.hidden=true;alElegir(sel.value)}});
+  txt.addEventListener("input",()=>alElegir(up(txt.value)));
+  inp.after(sel);sel.after(txt);
+  inp._audSel=sel;inp._audTxt=txt;
+  audPoner(inp,valor);
+  return sel;
+}
+/* Rellena las opciones y marca la que corresponde */
+function audPoner(inp,valor){
+  const sel=inp&&inp._audSel;if(!sel)return;
+  const v=up(valor||""),L=audLista(v);
+  sel.innerHTML=`<option value="">— Elegir auditora —</option>`
+    +L.map(a=>`<option value="${esc(a)}"${a===v?" selected":""}>${esc(title(a))}</option>`).join("")
+    +`<option value="${AUD_OTRA}">Otra (escribir)</option>`;
+  sel.value=L.includes(v)?v:"";
+  if(inp._audTxt)inp._audTxt.hidden=true;
+}
+/* --- Auditoría Final --- */
+const _lf=loadForm;
+loadForm=function(f){
+  const elegida=S.admin&&S.form&&S.form.aud?up(S.form.aud):"";
+  _lf.apply(this,arguments);
+  if(!S.admin)return;
+  /* la administradora no se auto-asigna: si ya había elegido a alguien, se respeta */
+  if(elegida&&!S.editing&&!(f&&f.aud))S.form.aud=elegida;
+  audTraer().then(()=>{
+    const inp=$("fAud");
+    if(inp)audCambiar(inp,S.form.aud,n=>{S.form.aud=n;$("fAud").value=title(n);saveDraft()});
+  });
+};
+/* --- Los demás formatos (Proceso, Corte, Telas, Avíos, Primera Muestra, Segundas) --- */
+const _rmf=renderMF;
+renderMF=function(){
+  _rmf.apply(this,arguments);
+  if(!S.admin)return;
+  audTraer().then(()=>{
+    const inp=document.querySelector('#mfBody input[data-c="aud"]');
+    if(inp)audCambiar(inp,S.mf&&S.mf.c?S.mf.c.aud:"",n=>{S.mf.c.aud=n;saveMF()});
+  });
+};
+/* --- El reporte dice de quién es la auditoría y quién la digitó --- */
+function audOrigen(aud){
+  const yo=up((S.me&&S.me.nombre)||"");
+  const de=up(aud||"");
+  return (S.admin&&de&&yo&&de!==yo)?"papel":"app";
+}
+const _mfr=mfRecord;
+mfRecord=function(f){
+  const r=_mfr.apply(this,arguments);
+  try{
+    r.origen=audOrigen(f&&f.c&&f.c.aud);
+    if(r.origen==="papel")r.digitadoPor=up((S.me&&S.me.nombre)||"");
+  }catch(e){}
+  return r;
+};
+}
 /* ================= v83: la administradora principal corrige el tipo de una marca de asistencia (con motivo) */
 const ACOR_MOT=["Se equivocó de botón al marcar","Marcó ingreso de jornada en vez de llegada a taller","Marcó llegada a taller en vez de ingreso de jornada","Marcó salida en vez de salida de taller","Marcó llegada en vez de salida de taller","Falla de señal o GPS al marcar","Olvidó marcar a tiempo"];
 function acorTalleres(cur){const L=[...new Set([...document.querySelectorAll("#lTal option")].map(o=>up(o.value||"")).concat(ASD.map(x=>up(x.taller||""))).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es"));if(cur&&!L.includes(up(cur)))L.unshift(up(cur));
