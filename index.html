@@ -465,7 +465,7 @@ nav.tabs:not([hidden]){animation:sbIn .55s cubic-bezier(.2,.7,.2,1) both}
     <div id="libBar" hidden></div>
     <form id="mfForm" novalidate style="display:flex;flex-direction:column;gap:14px">
       <div id="mfBody" style="display:flex;flex-direction:column;gap:14px"></div>
-      <input type="file" id="mfFoto" accept="image/*" capture="environment" multiple hidden>
+      <input type="file" id="mfFoto" accept="image/*" multiple hidden>
       <div id="libDots" hidden style="text-align:center;letter-spacing:5px;font-size:13px;color:var(--gold-ink)"></div>
       <div class="card"><h3>✍ Firma de supervisor</h3><p class="sub">Elige qué supervisor de producción firma este reporte. Le llega a su app y lo firma en línea.</p><label class="fld full"><span>Supervisor</span><select id="mfSup"></select></label></div>
       <div class="row" style="flex-wrap:nowrap"><button class="btn ghost" type="button" id="mfCancel" hidden>Cancelar</button><button class="btn block" type="submit" id="mfSave">Guardar reporte</button></div>
@@ -557,7 +557,7 @@ nav.tabs:not([hidden]){animation:sbIn .55s cubic-bezier(.2,.7,.2,1) both}
         <h3>Fotos del defecto</h3>
         <p class="sub" id="photoSub">Toma la foto con la cámara del celular.</p>
         <div class="photos" id="photos"></div>
-        <input type="file" id="fFoto" accept="image/*" capture="environment" multiple hidden>
+        <input type="file" id="fFoto" accept="image/*" multiple hidden>
       </div>
 
       <div class="card">
@@ -909,7 +909,7 @@ async function shrink(file){const url=URL.createObjectURL(file);try{const img=aw
   const k=Math.min(1,1024/Math.max(img.width,img.height)),c=document.createElement("canvas");c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext("2d").drawImage(img,0,0,c.width,c.height);
   return c.toDataURL("image/jpeg",.72).split(",")[1]}finally{URL.revokeObjectURL(url)}}
 $("fFoto").onchange=async e=>{const files=[...e.target.files].slice(0,6-S.form.fotos.length);e.target.value="";
-  for(const file of files){try{S.form.fotos.push({b64:await shrink(file)})}catch(x){toast("No se pudo leer la foto.")}}renderPhotos();saveDraft()};
+  for(const file of files){try{S.form.fotos.push({b64:await shrink(file)})}catch(x){toast(fotoMsgErr(x))}}renderPhotos();saveDraft()};
 
 /* ---- guardar (con cola sin señal) ---- */
 function toRecord(f){const fe=f.fecha||today(),proc=up(f.proc);
@@ -1530,7 +1530,7 @@ function renderMFPhotos(){const el=$("mfPhotos");if(!el)return;const fs=S.mf.fot
   const a=$("mfAddph");if(a)a.onclick=()=>fotoPick("mfFoto")}
 document.addEventListener("click",e=>{const x=e.target.closest("[data-mx]");if(x&&S.mf){S.mf.fotos.splice(+x.dataset.mx,1);if(S.mf.fcap)S.mf.fcap.splice(+x.dataset.mx,1);renderMFPhotos();saveMF()}});
 $("mfFoto").onchange=async e=>{const max=+($("mfPhotos")||{dataset:{max:6}}).dataset.max,files=[...e.target.files].slice(0,max-S.mf.fotos.length);e.target.value="";
-  for(const file of files){try{S.mf.fotos.push({b64:await shrink(file)})}catch(x){toast("No se pudo leer la foto.")}}renderMFPhotos();saveMF()};
+  for(const file of files){try{S.mf.fotos.push({b64:await shrink(file)})}catch(x){toast(fotoMsgErr(x))}}renderMFPhotos();saveMF()};
 function abrirMF(mod,rec){S.mfEdit=rec?rec.id:null;S.mfSrc=rec||null;
   S.mf=rec?{...blankMF(mod),...JSON.parse(JSON.stringify(rec.f||{})),id:rec.id,fotos:(rec.fotos||[]).map(id=>({id})),firmaA:rec.firmaA?"drive:"+rec.firmaA:"",firmaT:rec.firmaT?"drive:"+rec.firmaT:""}:(LIBS[mod]?(libSet(mod),libActual()):(ls.get("mf_"+mod,null)||blankMF(mod)));
   if(!S.mf.c.aud||!rec)S.mf.c.aud=rec?rec.aud:(S.admin?S.mf.c.aud||"":S.me&&S.me.nombre);
@@ -3266,7 +3266,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v127";
+const APP_VER="cs-v128";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3276,6 +3276,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v128",f:"07/12/2026",it:[["aud","📷 La foto ya no abre la camara del navegador: el celular pregunta si la quieres tomar con tu app de camara o elegirla de la galeria. Asi puedes tomarla con zoom y flash, mirarla, y recien subirla."]]},
  {v:"cs-v127",f:"07/12/2026",it:[["adm","🔒 Al cerrar sesión ya no queda abierto el panel de administración ni el aviso de novedades: la siguiente auditora que entre en ese celular ve solo lo suyo."],["aud","♿ Cuando falta un dato al guardar, el lector de pantalla ahora lee el aviso y cada campo marcado queda unido a su mensaje."]]},
  {v:"cs-v126",f:"07/12/2026",it:[["aud","✅ Al guardar un reporte, lo que falta se marca en rojo en su propio campo (con su mensaje) y se avisa todo junto, incluida la firma; la pantalla sube sola al primero."],["aud","💾 El botón de la firma ahora dice «Guardar mi firma» (antes «Guardar»), para no confundirlo con «Guardar reporte»."],["aud","🚪 «Salir de mi cuenta» ya no está pegado a «Guardar reporte»: queda en Inicio, al final."]]},
  {v:"cs-v125",f:"07/12/2026",it:[["aud","✅ Auditoría Final: casilla «Revisión al 100 %». Marca que se revisó toda la partida (la muestra pasa a ser el lote) y sale en el PDF; ya no hace falta escribirlo en las observaciones."],["aud","✍ Al enviar a firma, si la línea tiene supervisores asignados, el envío viene ya puesto en «Cualquier supervisor de la línea». Puedes cambiarlo o elegir «No enviar a firma»."],["sup","🔔 Supervisores: aviso cuando llega un reporte por firmar (banner rojo, sonido y vibración con la app abierta; activa «Avisos en este teléfono» para recibir también la notificación)."]]},
@@ -4597,6 +4598,31 @@ const OF_FIJO={"10822":{c:"GLOBAL SOURCING",co:"NEGRO",arts:["3TNVD001","3TNVD00
  const _ca2=cargarAsis;cargarAsis=async function(){if(S.inv){const c=$("asisCard");if(c)c.hidden=true;return}return _ca2.apply(this,arguments)}}
 /* ================= v124: si a un usuario le cambian el rol a Almacén o Invitado, la app lo toma al abrir (sin asistencia y solo sus clientes) */
 {const _c4=call;call=async function(fn,...a){const r=await _c4.call(this,fn,...a);try{if(fn==="estado"&&r&&r.ok&&"inv" in r&&(!!r.inv!==!!S.inv||(r.invCli||"")!==(S.invCli||""))){S.inv=!!r.inv;S.invCli=r.invCli||"";ls.set("af_inv",S.inv?{inv:true,cli:S.invCli}:null);try{INV.t=0}catch(e){}if(S.inv){const c=$("asisCard");if(c)c.hidden=true}setTimeout(()=>{try{go("home")}catch(e){}},50)}}catch(e){}return r}}
+/* ================= v128: la foto se toma con la app de camara del celular, o se elige de la galeria =================
+   Las auditoras pedian usar su propia app de camara: la que abria el navegador con
+   capture="environment" no tiene zoom, flash ni enfoque al tocar, y las fotos salian mal.
+   Se quito capture= de los dos campos de foto de reportes (#fFoto y #mfFoto), asi el celular
+   ofrece «Camara / Galeria / Archivos» y pueden tomarla como quieran y subirla despues.
+   El selfie de asistencia (#asisFoto) MANTIENE capture="user" a proposito: ahi forzar la camara
+   frontal es el control, si no se podria marcar asistencia con una foto vieja.
+   Peso: como ahora llegan fotos de la camara buena (mas pesadas), shrink sigue bajando el lado
+   mayor a 1024 px y ademas baja la calidad por pasos hasta que la foto no pase de ~220 KB, para
+   que no se repita el problema de v114 (al celular se le acababa el espacio y el reporte se perdia). */
+function fotoMsgErr(x){return String(x&&x.message)==="formato"
+  ?"Este celular no puede leer esa foto. Vuelve a tomarla con la camara o elige otra."
+  :"No se pudo leer la foto."}
+{const MAX_B64=300000;/* el texto base64 pesa 4/3 del archivo: 300 000 ~= 220 KB reales */
+ shrink=async function(file){
+  const url=URL.createObjectURL(file);
+  try{
+   const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error("formato"));i.src=url});
+   const k=Math.min(1,1024/Math.max(img.width,img.height)),c=document.createElement("canvas");
+   c.width=Math.max(1,Math.round(img.width*k));c.height=Math.max(1,Math.round(img.height*k));
+   c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+   let b64="";
+   for(const q of [.72,.6,.5,.42]){b64=c.toDataURL("image/jpeg",q).split(",")[1];if(b64.length<=MAX_B64)break}
+   return b64}
+  finally{URL.revokeObjectURL(url)}}}
 /* ================= v83: la administradora principal corrige el tipo de una marca de asistencia (con motivo) */
 const ACOR_MOT=["Se equivocó de botón al marcar","Marcó ingreso de jornada en vez de llegada a taller","Marcó llegada a taller en vez de ingreso de jornada","Marcó salida en vez de salida de taller","Marcó llegada en vez de salida de taller","Falla de señal o GPS al marcar","Olvidó marcar a tiempo"];
 function acorTalleres(cur){const L=[...new Set([...document.querySelectorAll("#lTal option")].map(o=>up(o.value||"")).concat(ASD.map(x=>up(x.taller||""))).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es"));if(cur&&!L.includes(up(cur)))L.unshift(up(cur));
