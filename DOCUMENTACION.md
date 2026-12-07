@@ -5,7 +5,7 @@ App web instalable (PWA) del Departamento de Calidad de Samitex S.A. para regist
 - **App publicada:** https://departamento-calidad-samitex.github.io/calidad-samitex/
 - **Acceso de administradoras:** misma dirección con `?admin` (no compartir).
 - **Autora:** Karina Uscubilca Aguilar · Departamento de Calidad Samitex.
-- **Versión actual de la app:** ver `APP_VER` en `index.html` (al 07/12/2026: `cs-v129`).
+- **Versión actual de la app:** ver `APP_VER` en `index.html` (al 07/12/2026: `cs-v130`).
 
 ---
 
@@ -106,6 +106,7 @@ Bloques recientes importantes:
 | v108 / v109 | V°B° múltiple y V°B° sin dejar esperando |
 | v112 / v114 | Tarjeta «Descargar datos para Excel» (CSV por formato); cola de reportes fuera del navegador |
 | v115 | **Completar mi Excel**: la administradora elige su libro Excel y la app le da una copia con los reportes que faltan. Parchea solo el XML necesario dentro del ZIP (JSZip); nunca reescribe el libro original ni usa ExcelJS para escribir. Tablas dinámicas, gráficos, segmentadores y vínculos se conservan intactos. Formatos soportados: Segundas, Telas, Avíos |
+| v130 | **El Excel dentro del portal**: el Tablero tiene un selector de formato (Auditoria Final, Telas, Avios, Segundas). Cada formato muestra KPIs, % de rechazo por mes, defectos mas repetidos y rechazo por proveedor o procedencia, y debajo la hoja DATA tal cual (mismas columnas, mismo orden) con buscador. Los datos salen de `adminExcelHojas`, la misma llamada que usa «Completar mi Excel», y se calculan en el navegador: **no hace falta tocar `Codigo.gs`**. Auditoria Final se queda igual que antes. |
 | v129 | **Carga de auditorias en papel**: cuando entra la administradora, el campo «Auditor» deja de ser texto libre y pasa a ser una lista con las auditoras registradas (`adminAuditores`), en Auditoria Final y en los seis formatos. Se mantiene «Otra (escribir)» para alguien ya no registrado. El `<input>` original no se reemplaza, se oculta, porque `loadForm()` sigue escribiendo en `$("fAud").value`. El reporte viaja con `origen` (`app`/`papel`) y `digitadoPor`; **el servidor todavia no guarda esas columnas** (falta en `Codigo.gs`). Para las auditoras no cambia nada: el campo sigue de solo lectura con su propio nombre. |
 | v128 | **Foto con la app de cámara del celular**: se quitó `capture="environment"` de `#fFoto` y `#mfFoto`, así el celular ofrece «Cámara / Galería / Archivos» (las auditoras pedían usar su cámara, la del navegador no tiene zoom ni flash). `#asisFoto` conserva `capture="user"` a propósito: forzar la cámara frontal es el control del selfie de asistencia. `shrink()` sigue bajando el lado mayor a 1024 px y ahora baja la calidad por pasos (.72 → .42) hasta que la foto no pase de ~220 KB. Medido: una foto de 12 MP de ruido puro (11,7 MB, peor caso imposible) queda en 205 KB; una foto normal, en ~14 KB. |
 | v127 | **Seguridad de sesión**: al cerrar sesión de administradora se limpia el estado en memoria (antes la siguiente auditora veía el panel de administración sin recargar) y se retira el aviso «Novedades». Origen: pruebas de `PRUEBAS-APP` (BUG-001, BUG-002 y BUG-004); además el resumen de faltantes se anuncia a lectores de pantalla y cada campo marcado queda enlazado a su mensaje. |

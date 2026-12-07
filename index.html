@@ -3266,7 +3266,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v129";
+const APP_VER="cs-v130";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3276,6 +3276,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v130",f:"07/12/2026",it:[["adm","📊 El Tablero ahora tiene un selector de formato: Auditoría Final, Telas, Avíos y Segundas. Cada uno muestra sus indicadores (rechazo por mes, defectos más repetidos, por proveedor o procedencia) y, debajo, la hoja DATA tal cual, con buscador. Ya no hace falta bajar el libro para mirar."]]},
  {v:"cs-v129",f:"07/12/2026",it:[["adm","📝 Auditorías en papel: al llenar un formato, la administradora ahora **elige a la auditora de una lista** en vez de escribir el nombre. Así el mismo nombre deja de entrar escrito de cinco maneras. Si la persona ya no está registrada, queda la opción «Otra (escribir)»."]]},
  {v:"cs-v128",f:"07/12/2026",it:[["aud","📷 La foto ya no abre la camara del navegador: el celular pregunta si la quieres tomar con tu app de camara o elegirla de la galeria. Asi puedes tomarla con zoom y flash, mirarla, y recien subirla."]]},
  {v:"cs-v127",f:"07/12/2026",it:[["adm","🔒 Al cerrar sesión ya no queda abierto el panel de administración ni el aviso de novedades: la siguiente auditora que entre en ese celular ve solo lo suyo."],["aud","♿ Cuando falta un dato al guardar, el lector de pantalla ahora lee el aviso y cada campo marcado queda unido a su mensaje."]]},
@@ -4624,6 +4625,151 @@ function fotoMsgErr(x){return String(x&&x.message)==="formato"
    for(const q of [.72,.6,.5,.42]){b64=c.toDataURL("image/jpeg",q).split(",")[1];if(b64.length<=MAX_B64)break}
    return b64}
   finally{URL.revokeObjectURL(url)}}}
+/* ================= v130: el Excel dentro del portal =================
+   Hasta ahora el Tablero solo existía para Auditoría Final, y para ver Telas, Avíos o Segundas
+   había que bajar el libro y abrirlo en la PC. Ahora el Tablero tiene un selector de formato:
+   cada uno muestra sus indicadores y, debajo, la hoja DATA tal cual (mismas columnas, mismo
+   orden, mismos nombres) con buscador.
+   Los datos salen de `adminExcelHojas`, la MISMA llamada que usa «Completar mi Excel», así que
+   el portal y el libro nunca pueden decir cosas distintas. Todo se calcula en el navegador:
+   no hace falta tocar Código.gs.
+   Auditoría Final se queda exactamente como estaba; este bloque no la toca. */
+{
+const DXF={
+  TELAS:   {t:"Telas",    grupo:["PROVEEDOR"],   lab:"proveedor"},
+  AVIOS:   {t:"Avíos",    grupo:["PROVEEDOR"],   lab:"proveedor"},
+  SEGUNDAS:{t:"Segundas", grupo:["PROCEDENCIA"], lab:"procedencia"}
+};
+const COL_FECHA=["FECHA AUDITORIA","FECHA AUDITORÍA","FECHA"];
+const COL_EST=["STATUS","ESTADO","CONDICION FINAL"];
+const dxN=s=>String(s==null?"":s).normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/\s+/g," ").trim().toUpperCase();
+let dxSel="af",dxDatos=null,dxQ="";
+
+const dxBusca=(cab,cands)=>{for(const c of cands){const i=cab.findIndex(h=>dxN(h)===dxN(c));if(i>=0)return i}return -1};
+const dxDefCols=cab=>cab.map((h,i)=>[dxN(h),i]).filter(([n])=>/^(NOMBRE DEFECTO|NOMB\. DEFECT|DEFECTO)/.test(n)).map(([,i])=>i);
+const dxMes=v=>{const s=String(v||"").trim();let m=s.match(/^(\d{4})-(\d{2})/);if(m)return m[1]+"-"+m[2];
+  m=s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/);return m?m[3]+"-"+m[2].padStart(2,"0"):""};
+const dxVacio=v=>{const s=String(v==null?"":v).trim();return !s||s==="-"||s==="."||/^#(N\/A|REF!|DIV\/0!|VALUE!|NAME\?|NUM!|NULL!)$/.test(s)};
+
+function dxMontar(){
+  if($("dxTabs"))return;
+  /* la fila del título es la que lleva el periodo (#dPer), no cualquier ".row" */
+  const cab=$("dPer")&&$("dPer").closest("#v-dash > .row");if(!cab)return;
+  cab.insertAdjacentHTML("afterend",
+    `<div class="seg wide" id="dxTabs" role="group" aria-label="Formato">
+       <button type="button" data-dx="af" aria-pressed="true">Auditoría Final</button>
+       ${Object.entries(DXF).map(([k,v])=>`<button type="button" data-dx="${k}" aria-pressed="false">${esc(v.t)}</button>`).join("")}
+     </div>
+     <div id="dxBox" hidden style="display:flex;flex-direction:column;gap:14px">
+       <p class="sub" id="dxSrc"></p>
+       <section class="kpis" id="dxKpis"></section>
+       <div class="card"><h3>% de rechazo por mes</h3><div class="cv" style="height:240px"><canvas id="dxChMes"></canvas></div></div>
+       <div class="card"><h3>Defectos más repetidos</h3><p class="sub" id="dxParSub"></p><div class="cv"><canvas id="dxChDef"></canvas></div></div>
+       <div class="card"><h3 id="dxGrpT">Por proveedor</h3><p class="sub">5 o más auditorías · rojo = 20% o más</p><div class="cv"><canvas id="dxChGrp"></canvas></div></div>
+       <div class="card"><div class="hd"><h3>Datos</h3><span class="sub" id="dxTblSub"></span></div>
+         <input type="search" id="dxQ" placeholder="Buscar en la tabla…" aria-label="Buscar en la tabla">
+         <div style="overflow:auto;max-height:60vh;margin-top:8px"><table id="dxTbl" style="border-collapse:collapse;font-size:12px;white-space:nowrap"></table></div></div>
+     </div>`);
+  $("dxTabs").addEventListener("click",e=>{const b=e.target.closest("[data-dx]");if(!b)return;
+    dxSel=b.dataset.dx;[...$("dxTabs").children].forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.dx===dxSel)));dxPintar()});
+  $("dxQ").addEventListener("input",e=>{dxQ=e.target.value;dxTabla()});
+}
+
+/* Las tarjetas y filtros de Auditoría Final se esconden cuando se mira otro formato */
+function dxVerAF(ver){
+  const sec=$("v-dash");if(!sec)return;
+  [...sec.children].forEach(el=>{
+    if(el.id==="dxTabs"||el.id==="dxBox"||el.classList.contains("row"))return;
+    el.hidden=!ver});
+  /* De la fila del título solo son de Auditoría Final el periodo, el subtítulo y el
+     interruptor «Histórico + app / Solo app». Se busca por #srcAll y no por ".row":
+     dentro de #v-dash hay otras filas (la tarjeta del informe del mes trae la suya). */
+  const sw=$("srcAll")&&$("srcAll").parentElement;if(sw)sw.hidden=!ver;
+  const per=$("dPer");if(per)per.hidden=!ver;
+  const src=$("dSrc");if(src)src.hidden=!ver;
+  $("dxBox").hidden=ver;
+}
+
+async function dxPintar(){
+  dxMontar();
+  if(dxSel==="af"){dxVerAF(true);renderDash();return}
+  dxVerAF(false);
+  $("dxSrc").textContent="Trayendo los datos del servidor…";
+  if(!dxDatos){
+    try{const r=await admin("adminExcelHojas");if(!r||!r.ok)throw new Error((r&&r.msg)||"No se pudieron traer los datos.");dxDatos=r.hojas||{}}
+    catch(e){$("dxSrc").textContent=e.message||"No se pudieron traer los datos.";return}
+  }
+  const hoja=dxDatos[dxSel];
+  if(!hoja||hoja.length<2){
+    $("dxSrc").textContent=`Todavía no hay reportes de ${DXF[dxSel].t} en el servidor. En cuanto las auditoras empiecen a usar ese formato (o se cargue el histórico), aparecen aquí.`;
+    $("dxKpis").innerHTML="";$("dxTbl").innerHTML="";["dxChMes","dxChDef","dxChGrp"].forEach(id=>{if(charts[id]){charts[id].destroy();delete charts[id]}});
+    return}
+  const cab=hoja[0],filas=hoja.slice(1);
+  const iF=dxBusca(cab,COL_FECHA),iE=dxBusca(cab,COL_EST),iG=dxBusca(cab,DXF[dxSel].grupo),iD=dxDefCols(cab);
+  const rech=f=>iE>=0&&dxN(f[iE])==="RECHAZADO";
+  const n=filas.length,nr=filas.filter(rech).length;
+  $("dxSrc").textContent=`${fmt(n)} filas del servidor · misma fuente que «Completar mi Excel»`;
+  $("dxKpis").innerHTML=[["Auditorías",fmt(n),""],["Aprobadas",fmt(n-nr),`<span class="pill ok">${fmt(pct(n-nr,n),1)}%</span>`],
+    ["Rechazadas",fmt(nr),`<span class="pill bad">${fmt(pct(nr,n),1)}%</span>`,1]]
+    .map(([l,v,s,r])=>`<div class="kpi${r?" rej":""}"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join("");
+
+  /* % de rechazo por mes (mismos colores y etiquetas que el tablero de Auditoría Final) */
+  const M={};
+  if(iF>=0)filas.forEach(f=>{const m=dxMes(f[iF]);if(!m)return;(M[m]=M[m]||[0,0])[0]++;if(rech(f))M[m][1]++});
+  const mk=Object.keys(M).sort(),mv=mk.map(k=>pct(M[k][1],M[k][0]));
+  const om=base(false,niceMax(Math.max(1,...mv)));om.scales.y.ticks.callback=v=>v+"%";
+  draw("dxChMes",{type:"bar",data:{labels:mk.map(k=>k.slice(5)+"/"+k.slice(2,4)),
+    datasets:[{data:mv,backgroundColor:mv.map(v=>v>=20?css("--crit"):css("--accent")),borderRadius:3,maxBarThickness:30,
+      vl:mk.map((k,i)=>`${fmt(mv[i],1)}%\n${M[k][1]}/${M[k][0]}`)}]},options:om});
+
+  /* Defectos más repetidos: es un CONTEO, no un porcentaje, así que no sirve hbar() */
+  const D={};
+  filas.forEach(f=>iD.forEach(i=>{const v=String(f[i]||"").trim();if(!dxVacio(v))D[up(v)]=(D[up(v)]||0)+1}));
+  const dd=Object.entries(D).sort((a,b)=>b[1]-a[1]).slice(0,12);
+  $("dxParSub").textContent=dd.length
+    ?`${fmt(Object.keys(D).length)} defectos distintos · se muestran los ${dd.length} más repetidos`
+    :"Este formato no trae columnas de defecto.";
+  $("dxChDef").parentElement.style.height=Math.max(140,dd.length*30+36)+"px";
+  /* un poco de aire a la derecha o la etiqueta de la barra más larga queda cortada */
+  const dmax=Math.max(1,...dd.map(([,v])=>v));
+  const od=base(true,Math.ceil(dmax*1.18)+1);
+  od.scales.x.ticks.callback=v=>fmt(v);
+  od.plugins.tooltip.callbacks={label:c=>` ${fmt(dd[c.dataIndex][1])} veces`};
+  draw("dxChDef",{type:"bar",data:{labels:dd.map(([l])=>title(l).slice(0,22)),
+    datasets:[{data:dd.map(([,v])=>v),backgroundColor:css("--accent"),borderRadius:3,barThickness:14,
+      vl:dd.map(([,v])=>fmt(v))}]},options:od});
+
+  /* Por proveedor o procedencia: hbar() espera {k, p, rej, n} */
+  $("dxGrpT").textContent="Por "+DXF[dxSel].lab;
+  const G={};
+  if(iG>=0)filas.forEach(f=>{const g=up(String(f[iG]||"").trim());if(dxVacio(g))return;(G[g]=G[g]||[0,0])[0]++;if(rech(f))G[g][1]++});
+  const gg=Object.entries(G).filter(([,v])=>v[0]>=5)
+    .map(([k,v])=>({k,p:pct(v[1],v[0]),rej:v[1],n:v[0]}))
+    .sort((a,b)=>b.p-a.p).slice(0,10);
+  hbar("dxChGrp",gg,null);
+
+  dxFilas=filas;dxCab=cab;dxTabla();
+}
+let dxFilas=[],dxCab=[];
+function dxTabla(){
+  const q=dxN(dxQ);
+  const F=q?dxFilas.filter(f=>f.some(v=>dxN(v).includes(q))):dxFilas;
+  const TOPE=200;
+  $("dxTblSub").textContent=`${fmt(F.length)} de ${fmt(dxFilas.length)} filas`+(F.length>TOPE?` · se muestran las primeras ${TOPE}`:"");
+  const th=dxCab.map(h=>`<th style="position:sticky;top:0;background:var(--surface);text-align:left;padding:5px 9px;border-bottom:1px solid var(--line)">${esc(h)}</th>`).join("");
+  const tr=F.slice(0,TOPE).map(f=>`<tr>${dxCab.map((_,i)=>`<td style="padding:4px 9px;border-bottom:1px solid var(--line)">${esc(String(f[i]==null?"":f[i]))}</td>`).join("")}</tr>`).join("");
+  $("dxTbl").innerHTML=`<thead><tr>${th}</tr></thead><tbody>${tr}</tbody>`;
+}
+/* Entrar al Tablero pasa por aquí */
+const _ct=cargarTablero;
+cargarTablero=function(force){
+  if(force)dxDatos=null;
+  dxMontar();
+  if(dxSel!=="af"){dxPintar();return}
+  dxVerAF(true);
+  return _ct.apply(this,arguments);
+};
+}
 /* ================= v129: la administradora carga auditorías hechas en papel =================
    El área hace auditorías en papel y después alguien las digita. Hasta ahora el campo «Auditor»
    era texto libre (y solo editable por la administradora en Auditoría Final), así que el mismo
