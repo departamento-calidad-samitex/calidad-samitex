@@ -3234,7 +3234,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v122";
+const APP_VER="cs-v123";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3244,6 +3244,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v123",f:"07/12/2026",it:[["adm","📦 Almacén e Invitados ya no tienen asistencia: no ven la tarjeta para marcar y no salen en Asistencia ni en Horarios de ingreso."]]},
  {v:"cs-v122",f:"07/12/2026",it:[[["adm","aud"],"📋 Segundas: al escribir la O/C 10822 se llena marca GLOBAL SOURCING y color NEGRO, y se elige el artículo: 3TNVD001 (lote 92) o 3TNVD002 (lote 307); la cantidad total se llena sola."]]},
  {v:"cs-v121",f:"04/12/2026",it:[["adm","📊 «Completar mi Excel»: si el servidor aún no tiene reportes de ese formato (hoy Telas y Avíos), lo dice así en vez de «El libro ya está completo»."]]},
  {v:"cs-v120",f:"04/12/2026",it:[["adm","📊 «Completar mi Excel»: si los reportes del servidor no traen las columnas que tu libro necesita (hoy pasa con Segundas), la app lo avisa y no escribe nada, en vez de decir que no hay nada que agregar."]]},
@@ -4553,6 +4554,11 @@ const OF_FIJO={"10822":{c:"GLOBAL SOURCING",co:"NEGRO",arts:["3TNVD001","3TNVD00
  document.addEventListener("change",e=>ver(e.target));
  let T=null;document.addEventListener("input",e=>{const t=e.target;if(!(t&&t.dataset&&t.dataset.k==="oc"&&t.dataset.tk==="sg"))return;clearTimeout(T);T=setTimeout(()=>ver(t),800)});
 })();
+/* ================= v123: Almacén e Invitados no tienen asistencia (no marcan ni salen en Asistencia ni en Horarios) */
+{const esInvA=a=>/INVITADO|ALMAC/i.test(String((a&&a.CARGO)||""));const invDni=d=>TEAM.some(a=>String(a.DNI)===String(d)&&esInvA(a));
+ const _rh=renderHor;renderHor=function(){const T=TEAM;TEAM=T.filter(a=>!esInvA(a));try{return _rh.apply(this,arguments)}finally{TEAM=T}};
+ const _ra=renderAsisAdm;renderAsisAdm=function(){ASD=ASD.filter(r=>!invDni(r.dni));return _ra.apply(this,arguments)};
+ const _ca2=cargarAsis;cargarAsis=async function(){if(S.inv){const c=$("asisCard");if(c)c.hidden=true;return}return _ca2.apply(this,arguments)}}
 /* ================= v83: la administradora principal corrige el tipo de una marca de asistencia (con motivo) */
 const ACOR_MOT=["Se equivocó de botón al marcar","Marcó ingreso de jornada en vez de llegada a taller","Marcó llegada a taller en vez de ingreso de jornada","Marcó salida en vez de salida de taller","Marcó llegada en vez de salida de taller","Falla de señal o GPS al marcar","Olvidó marcar a tiempo"];
 function acorTalleres(cur){const L=[...new Set([...document.querySelectorAll("#lTal option")].map(o=>up(o.value||"")).concat(ASD.map(x=>up(x.taller||""))).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es"));if(cur&&!L.includes(up(cur)))L.unshift(up(cur));
