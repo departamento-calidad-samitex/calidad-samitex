@@ -4718,6 +4718,9 @@ async function dxPintar(){
   if(iF>=0)filas.forEach(f=>{const m=dxMes(f[iF]);if(!m)return;(M[m]=M[m]||[0,0])[0]++;if(rech(f))M[m][1]++});
   const mk=Object.keys(M).sort(),mv=mk.map(k=>pct(M[k][1],M[k][0]));
   const om=base(false,niceMax(Math.max(1,...mv)));om.scales.y.ticks.callback=v=>v+"%";
+  /* la etiqueta son dos lineas («66.7%» y «2/3»); con un mes al 100 % la barra llega al techo
+     y sin este aire se corta */
+  om.layout.padding.top=24;
   draw("dxChMes",{type:"bar",data:{labels:mk.map(k=>k.slice(5)+"/"+k.slice(2,4)),
     datasets:[{data:mv,backgroundColor:mv.map(v=>v>=20?css("--crit"):css("--accent")),borderRadius:3,maxBarThickness:30,
       vl:mk.map((k,i)=>`${fmt(mv[i],1)}%\n${M[k][1]}/${M[k][0]}`)}]},options:om});
