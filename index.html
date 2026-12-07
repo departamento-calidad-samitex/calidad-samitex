@@ -140,7 +140,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .sig{display:flex;flex-direction:column;gap:6px}
 .sig canvas{width:100%;height:130px;background:#fff;border:1px solid var(--base);border-radius:8px;touch-action:none;display:block}
 .sig .row{justify-content:space-between}
-/* v123: lo que falta se marca en su campo */
+/* v126: lo que falta se marca en su campo */
 .fmsg{color:var(--crit);font:600 13px var(--font-body);margin:4px 0 0;line-height:1.25}
 .fld.bad>input,.fld.bad>select,.fld.bad>textarea{border-color:var(--crit)!important;box-shadow:0 0 0 2px color-mix(in srgb,var(--crit) 30%,transparent)!important}
 .seg.bad{border-color:var(--crit);box-shadow:0 0 0 2px color-mix(in srgb,var(--crit) 30%,transparent)}
@@ -576,7 +576,7 @@ nav.tabs:not([hidden]){animation:sbIn .55s cubic-bezier(.2,.7,.2,1) both}
       <p class="note err" id="fErr" hidden role="alert"></p>
       <div class="note ok" id="fDone" hidden></div>
     </form>
-    <!-- v123: «Salir» ya no está pegado a «Guardar reporte»; sale desde Inicio (salirHome), que dispara este botón -->
+    <!-- v126: «Salir» ya no está pegado a «Guardar reporte»; sale desde Inicio (salirHome), que dispara este botón -->
     <button type="button" id="salir" hidden aria-hidden="true" tabindex="-1">Salir de mi cuenta en este celular</button>
   </section>
 
@@ -756,7 +756,7 @@ function loadForm(f){const b=blankForm();S.form={...b,...f,obs:(f.obs&&f.obs.len
 for(const [id,k] of Object.entries(FMAP))$(id).addEventListener("input",e=>{S.form[k]=e.target.value;
   if(k==="lote"){const p=aql(e.target.value);if(S.form.r100){S.form.mue=String(e.target.value);$("fMue").value=e.target.value}else if(p&&!S.mueTouched){S.form.mue=String(p.n);$("fMue").value=p.n}}
   if(k==="mue")S.mueTouched=true;if(k==="lote"||k==="mue")renderPlan();saveDraft()});
-/* v122: «Revisión al 100 %»: la muestra pasa a ser todo el lote; al desmarcar vuelve a la muestra del plan AQL */
+/* v125: «Revisión al 100 %»: la muestra pasa a ser todo el lote; al desmarcar vuelve a la muestra del plan AQL */
 $("fR100").addEventListener("change",e=>{S.form.r100=e.target.checked;const p=aql(S.form.lote);
   if(S.form.r100){if(S.form.lote){S.form.mue=String(S.form.lote);$("fMue").value=S.form.lote}S.mueTouched=true}
   else{S.mueTouched=false;if(p){S.form.mue=String(p.n);$("fMue").value=p.n}}
@@ -937,7 +937,7 @@ async function enviarCola(manual){if(enviando||!cola().length)return;enviando=tr
   catch(x){}finally{enviando=false}
   if(ok)toast(`${ok} reporte${ok>1?"s":""} enviado${ok>1?"s":""} desde el celular`);else if(manual&&cola().length)toast("Aún sin señal. Se intentará de nuevo.")}
 addEventListener("online",()=>enviarCola());setInterval(()=>enviarCola(),60000);
-/* v123: lo que falta se marca en su propio campo, con un mensaje claro, y se avisa todo junto (antes: una lista al pie y la firma aparte) */
+/* v126: lo que falta se marca en su propio campo, con un mensaje claro, y se avisa todo junto (antes: una lista al pie y la firma aparte) */
 function quitaFalta(c){if(!c)return;c.classList.remove("bad");if(c._fm){c._fm.remove();c._fm=null}const i=c.matches&&c.matches("input,select,textarea")?c:c.querySelector&&c.querySelector("input,select,textarea");if(i){i.removeAttribute("aria-invalid");if((i.getAttribute("aria-describedby")||"").startsWith("fm"))i.removeAttribute("aria-describedby")}if(c.matches&&c.matches(".seg,.sig")&&(c.getAttribute("aria-describedby")||"").startsWith("fm"))c.removeAttribute("aria-describedby")}
 function limpiaFaltas(root){(root||document).querySelectorAll(".bad").forEach(quitaFalta)}
 function marcaFaltas(items){let first=null;
@@ -1636,7 +1636,7 @@ async function firmaLink(r,dni){try{const x=await call("firmaPedir",S.token,r.id
     let ok=false;try{if(navigator.share){await navigator.share({text:txt});ok=true}}catch(e){if(e&&e.name==="AbortError")ok=true}
     if(!ok){try{await navigator.clipboard.writeText(txt)}catch(e){}okSubido(false,"Link de firma listo","Se copió el mensaje: pégalo en el WhatsApp del supervisor. Link: "+url)}
     else toast(x.supNom?`Enviado a ${title(x.supNom)}: también le aparece en su app.`:"Link enviado. Los supervisores de la línea también lo ven en su app.")}catch(e){toast("Sin conexión. Inténtalo con señal.")}}
-/* v122: destinatario predeterminado: si la línea del reporte tiene supervisores asignados y nadie eligió otra cosa, se envía a «Cualquier supervisor de la línea» (no depende de qué auditora lo hizo). «No enviar a firma» sigue disponible. */
+/* v125: destinatario predeterminado: si la línea del reporte tiene supervisores asignados y nadie eligió otra cosa, se envía a «Cualquier supervisor de la línea» (no depende de qué auditora lo hizo). «No enviar a firma» sigue disponible. */
 function supPredet(f,lin,editando){if(!f||editando||f.supTocado||f.supDni!==undefined||!lin)return;if(SUPS.some(x=>supDeLin(x,lin)))f.supDni="LINEA"}
 function supSelSync(){const a=$("fSup"),m=$("mfSup");supPredet(S.form,S.form&&S.form.lin,S.editing);if(S.mf&&S.mf.mod==="proceso")supPredet(S.mf,(S.mf.c||{}).lin,S.mfEdit);if(a&&S.form)a.innerHTML=supOpts(S.form.lin,S.form.supDni||"",true);if(m&&S.mf)m.innerHTML=supOpts((S.mf.c||{}).lin,S.mf.supDni||"",true);
   if(S.token&&!S.prueba&&Date.now()-SUPS_T>=90000)supsCargar().then(()=>{supPredet(S.form,S.form&&S.form.lin,S.editing);if(S.mf&&S.mf.mod==="proceso")supPredet(S.mf,(S.mf.c||{}).lin,S.mfEdit);const a2=$("fSup"),m2=$("mfSup");if(a2&&S.form)a2.innerHTML=supOpts(S.form.lin,S.form.supDni||"",true);if(m2&&S.mf)m2.innerHTML=supOpts((S.mf.c||{}).lin,S.mf.supDni||"",true)})}
@@ -3266,7 +3266,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v124";
+const APP_VER="cs-v127";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3276,9 +3276,12 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
- {v:"cs-v124",f:"05/12/2026",it:[["adm","🔒 Al cerrar sesión ya no queda abierto el panel de administración ni el aviso de novedades: la siguiente auditora que entre en ese celular ve solo lo suyo."],["aud","♿ Cuando falta un dato al guardar, el lector de pantalla ahora lee el aviso y cada campo marcado queda unido a su mensaje."]]},
- {v:"cs-v123",f:"05/12/2026",it:[["aud","✅ Al guardar un reporte, lo que falta se marca en rojo en su propio campo (con su mensaje) y se avisa todo junto, incluida la firma; la pantalla sube sola al primero."],["aud","💾 El botón de la firma ahora dice «Guardar mi firma» (antes «Guardar»), para no confundirlo con «Guardar reporte»."],["aud","🚪 «Salir de mi cuenta» ya no está pegado a «Guardar reporte»: queda en Inicio, al final."]]},
- {v:"cs-v122",f:"04/12/2026",it:[["aud","✅ Auditoría Final: casilla «Revisión al 100 %». Marca que se revisó toda la partida (la muestra pasa a ser el lote) y sale en el PDF; ya no hace falta escribirlo en las observaciones."],["aud","✍ Al enviar a firma, si la línea tiene supervisores asignados, el envío viene ya puesto en «Cualquier supervisor de la línea». Puedes cambiarlo o elegir «No enviar a firma»."],["sup","🔔 Supervisores: aviso cuando llega un reporte por firmar (banner rojo, sonido y vibración con la app abierta; activa «Avisos en este teléfono» para recibir también la notificación)."]]},
+ {v:"cs-v127",f:"07/12/2026",it:[["adm","🔒 Al cerrar sesión ya no queda abierto el panel de administración ni el aviso de novedades: la siguiente auditora que entre en ese celular ve solo lo suyo."],["aud","♿ Cuando falta un dato al guardar, el lector de pantalla ahora lee el aviso y cada campo marcado queda unido a su mensaje."]]},
+ {v:"cs-v126",f:"07/12/2026",it:[["aud","✅ Al guardar un reporte, lo que falta se marca en rojo en su propio campo (con su mensaje) y se avisa todo junto, incluida la firma; la pantalla sube sola al primero."],["aud","💾 El botón de la firma ahora dice «Guardar mi firma» (antes «Guardar»), para no confundirlo con «Guardar reporte»."],["aud","🚪 «Salir de mi cuenta» ya no está pegado a «Guardar reporte»: queda en Inicio, al final."]]},
+ {v:"cs-v125",f:"07/12/2026",it:[["aud","✅ Auditoría Final: casilla «Revisión al 100 %». Marca que se revisó toda la partida (la muestra pasa a ser el lote) y sale en el PDF; ya no hace falta escribirlo en las observaciones."],["aud","✍ Al enviar a firma, si la línea tiene supervisores asignados, el envío viene ya puesto en «Cualquier supervisor de la línea». Puedes cambiarlo o elegir «No enviar a firma»."],["sup","🔔 Supervisores: aviso cuando llega un reporte por firmar (banner rojo, sonido y vibración con la app abierta; activa «Avisos en este teléfono» para recibir también la notificación)."]]},
+ {v:"cs-v124",f:"07/12/2026",it:[["adm","📦 Almacén: si a un usuario se le cambia el rol a Almacén o Invitado, al abrir la app ya no ve la asistencia. Un almacén puede ver varios clientes o marcas (Global Sourcing ve GLOBAL SOURCING y DONATELLI)."]]},
+ {v:"cs-v123",f:"07/12/2026",it:[["adm","📦 Almacén e Invitados ya no tienen asistencia: no ven la tarjeta para marcar y no salen en Asistencia ni en Horarios de ingreso."]]},
+ {v:"cs-v122",f:"07/12/2026",it:[[["adm","aud"],"📋 Segundas: al escribir la O/C 10822 se llena marca GLOBAL SOURCING y color NEGRO, y se elige el artículo: 3TNVD001 (lote 92) o 3TNVD002 (lote 307); la cantidad total se llena sola."]]},
  {v:"cs-v121",f:"04/12/2026",it:[["adm","📊 «Completar mi Excel»: si el servidor aún no tiene reportes de ese formato (hoy Telas y Avíos), lo dice así en vez de «El libro ya está completo»."]]},
  {v:"cs-v120",f:"04/12/2026",it:[["adm","📊 «Completar mi Excel»: si los reportes del servidor no traen las columnas que tu libro necesita (hoy pasa con Segundas), la app lo avisa y no escribe nada, en vez de decir que no hay nada que agregar."]]},
  {v:"cs-v119",f:"04/12/2026",it:[["adm","🛠 «Completar mi Excel»: al cambiar el formato vuelve a aparecer el botón «Elegir Excel» (antes se ocultaba después de un resultado)."]]},
@@ -4575,6 +4578,25 @@ pcGuardar=async function(usuario){if(PC_RUN)return;
       toast("✔ Guardado en «"+dh.name+"»")}
     catch(e){toast("No se pudo guardar en la carpeta. Se descarga normal.");if(typeof descOriginal==="function")descOriginal()}}})();
 
+/* ================= v122: datos fijos por OF en Segundas (OF 10822: GLOBAL SOURCING · NEGRO · 3TNVD001 lote 92 o 3TNVD002 lote 307) */
+const OF_FIJO={"10822":{c:"GLOBAL SOURCING",co:"NEGRO",arts:["3TNVD001","3TNVD002"],lote:{"3TNVD001":92,"3TNVD002":307}}};
+{const _pb=progBuscar;progBuscar=function(of){const k=prgKey(of),F=OF_FIJO[k];if(F&&S.mf&&S.mf.mod==="segundas")return{k,f:k,c:F.c,co:F.co,a:"",m:""};return _pb.apply(this,arguments)}}
+(function(){let abierto=false;
+ const elegir=(el,F)=>{if(abierto)return;const row=el.closest(".mrow")||el.parentElement.parentElement;const art=row&&row.querySelector(`[data-tk="sg"][data-r="${el.dataset.r}"][data-k="art"]`);if(!art||String(art.value||"").trim())return;
+  abierto=true;const d=document.createElement("div");d.className="okdlg";d.setAttribute("role","dialog");d.setAttribute("aria-modal","true");
+  d.innerHTML=`<div class="okbox" style="text-align:left;max-width:380px"><h3>Artículo de la OF ${esc(prgKey(el.value))}</h3><p class="sub">Elige el artículo de esta prenda:</p>${F.arts.map(a=>`<button type="button" class="btn block" data-art="${esc(a)}" style="margin-top:8px">${esc(a)}${F.lote&&F.lote[a]?" · lote "+F.lote[a]:""}</button>`).join("")}<button type="button" class="btn ghost block" data-art="" style="margin-top:8px">Escribirlo yo</button></div>`;
+  document.body.appendChild(d);d.addEventListener("click",e=>{const b=e.target.closest("[data-art]");if(!b)return;const v=b.dataset.art;d.remove();abierto=false;if(v){art.value=v;art.dispatchEvent(new Event("input",{bubbles:true}));const L=F.lote&&F.lote[v],ct=row.querySelector(`[data-tk="sg"][data-r="${el.dataset.r}"][data-k="cant"]`);if(L&&ct&&!String(ct.value||"").trim()){ct.value=String(L);ct.dispatchEvent(new Event("input",{bubbles:true}))}toast("Artículo: "+v+(L?" · lote "+L:""))}else setTimeout(()=>{try{art.focus()}catch(x){}},50)})};
+ const ver=t=>{if(!(t&&t.dataset&&t.dataset.tk==="sg"&&t.dataset.k==="oc"&&t.closest("#mfBody")))return;const F=OF_FIJO[prgKey(t.value)];if(F)setTimeout(()=>elegir(t,F),900)};
+ document.addEventListener("change",e=>ver(e.target));
+ let T=null;document.addEventListener("input",e=>{const t=e.target;if(!(t&&t.dataset&&t.dataset.k==="oc"&&t.dataset.tk==="sg"))return;clearTimeout(T);T=setTimeout(()=>ver(t),800)});
+})();
+/* ================= v123: Almacén e Invitados no tienen asistencia (no marcan ni salen en Asistencia ni en Horarios) */
+{const esInvA=a=>/INVITADO|ALMAC/i.test(String((a&&a.CARGO)||""));const invDni=d=>TEAM.some(a=>String(a.DNI)===String(d)&&esInvA(a));
+ const _rh=renderHor;renderHor=function(){const T=TEAM;TEAM=T.filter(a=>!esInvA(a));try{return _rh.apply(this,arguments)}finally{TEAM=T}};
+ const _ra=renderAsisAdm;renderAsisAdm=function(){ASD=ASD.filter(r=>!invDni(r.dni));return _ra.apply(this,arguments)};
+ const _ca2=cargarAsis;cargarAsis=async function(){if(S.inv){const c=$("asisCard");if(c)c.hidden=true;return}return _ca2.apply(this,arguments)}}
+/* ================= v124: si a un usuario le cambian el rol a Almacén o Invitado, la app lo toma al abrir (sin asistencia y solo sus clientes) */
+{const _c4=call;call=async function(fn,...a){const r=await _c4.call(this,fn,...a);try{if(fn==="estado"&&r&&r.ok&&"inv" in r&&(!!r.inv!==!!S.inv||(r.invCli||"")!==(S.invCli||""))){S.inv=!!r.inv;S.invCli=r.invCli||"";ls.set("af_inv",S.inv?{inv:true,cli:S.invCli}:null);try{INV.t=0}catch(e){}if(S.inv){const c=$("asisCard");if(c)c.hidden=true}setTimeout(()=>{try{go("home")}catch(e){}},50)}}catch(e){}return r}}
 /* ================= v83: la administradora principal corrige el tipo de una marca de asistencia (con motivo) */
 const ACOR_MOT=["Se equivocó de botón al marcar","Marcó ingreso de jornada en vez de llegada a taller","Marcó llegada a taller en vez de ingreso de jornada","Marcó salida en vez de salida de taller","Marcó llegada en vez de salida de taller","Falla de señal o GPS al marcar","Olvidó marcar a tiempo"];
 function acorTalleres(cur){const L=[...new Set([...document.querySelectorAll("#lTal option")].map(o=>up(o.value||"")).concat(ASD.map(x=>up(x.taller||""))).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es"));if(cur&&!L.includes(up(cur)))L.unshift(up(cur));
@@ -4620,7 +4642,7 @@ $("asList").addEventListener("click",async e=>{const b=e.target.closest("[data-a
   if(pedida&&S.admin){const d=pedida;pedida=null;if(d!==S.tab&&permitido(d))go(d)}
 })();
 
-/* ================= v122: alerta al supervisor cuando le llega un reporte por firmar =================
+/* ================= v125: alerta al supervisor cuando le llega un reporte por firmar =================
    Mientras la app esté abierta (o en segundo plano) revisa cada minuto. Si hay reportes nuevos: banner rojo, sonido, vibración y,
    si activó los avisos, notificación del teléfono. El aviso con la app CERRADA necesita un servidor de notificaciones push
    (ver PLAN-ALERTAS-PUSH.md); el service worker ya sabe mostrarlas cuando existan. */
