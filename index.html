@@ -3266,7 +3266,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v130";
+const APP_VER="cs-v131";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3276,6 +3276,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v131",f:"07/12/2026",it:[["adm","📈 Detalle del Tablero: cuando un mes sale 100 % rechazado, la cifra encima de la barra ya no queda cortada."]]},
  {v:"cs-v130",f:"07/12/2026",it:[["adm","📊 El Tablero ahora tiene un selector de formato: Auditoría Final, Telas, Avíos y Segundas. Cada uno muestra sus indicadores (rechazo por mes, defectos más repetidos, por proveedor o procedencia) y, debajo, la hoja DATA tal cual, con buscador. Ya no hace falta bajar el libro para mirar."]]},
  {v:"cs-v129",f:"07/12/2026",it:[["adm","📝 Auditorías en papel: al llenar un formato, la administradora ahora **elige a la auditora de una lista** en vez de escribir el nombre. Así el mismo nombre deja de entrar escrito de cinco maneras. Si la persona ya no está registrada, queda la opción «Otra (escribir)»."]]},
  {v:"cs-v128",f:"07/12/2026",it:[["aud","📷 La foto ya no abre la camara del navegador: el celular pregunta si la quieres tomar con tu app de camara o elegirla de la galeria. Asi puedes tomarla con zoom y flash, mirarla, y recien subirla."]]},
