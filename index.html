@@ -3266,7 +3266,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v132";
+const APP_VER="cs-v133";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3276,6 +3276,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v133",f:"07/12/2026",it:[["adm","📊 Auditoría Final también tiene ahora la tabla «Datos» al final del Tablero, igual que Telas, Avíos y Segundas: la hoja DATA tal cual, con buscador."]]},
  {v:"cs-v132",f:"07/12/2026",it:[["adm","🔧 Arreglado: en «Auditoría Final» no aparecía la lista de auditoras (sí salía en los demás formatos). Pasaba al abrir la app con la sesión ya iniciada."]]},
  {v:"cs-v131",f:"07/12/2026",it:[["adm","📈 Detalle del Tablero: cuando un mes sale 100 % rechazado, la cifra encima de la barra ya no queda cortada."]]},
  {v:"cs-v130",f:"07/12/2026",it:[["adm","📊 El Tablero ahora tiene un selector de formato: Auditoría Final, Telas, Avíos y Segundas. Cada uno muestra sus indicadores (rechazo por mes, defectos más repetidos, por proveedor o procedencia) y, debajo, la hoja DATA tal cual, con buscador. Ya no hace falta bajar el libro para mirar."]]},
@@ -4668,12 +4669,18 @@ function dxMontar(){
        <div class="card"><h3>% de rechazo por mes</h3><div class="cv" style="height:240px"><canvas id="dxChMes"></canvas></div></div>
        <div class="card"><h3>Defectos más repetidos</h3><p class="sub" id="dxParSub"></p><div class="cv"><canvas id="dxChDef"></canvas></div></div>
        <div class="card"><h3 id="dxGrpT">Por proveedor</h3><p class="sub">5 o más auditorías · rojo = 20% o más</p><div class="cv"><canvas id="dxChGrp"></canvas></div></div>
-       <div class="card"><div class="hd"><h3>Datos</h3><span class="sub" id="dxTblSub"></span></div>
-         <input type="search" id="dxQ" placeholder="Buscar en la tabla…" aria-label="Buscar en la tabla">
-         <div style="overflow:auto;max-height:60vh;margin-top:8px"><table id="dxTbl" style="border-collapse:collapse;font-size:12px;white-space:nowrap"></table></div></div>
      </div>`);
+  /* La tabla de datos va FUERA de #dxBox, porque también la tiene Auditoría Final, que
+     conserva sus propias tarjetas. Cuelga al final de la sección y no se esconde nunca. */
+  $("v-dash").insertAdjacentHTML("beforeend",
+    `<div class="card" id="dxTblCard"><div class="hd"><h3>Datos</h3><span class="sub" id="dxTblSub"></span></div>
+       <p class="sub" id="dxTblNota"></p>
+       <input type="search" id="dxQ" placeholder="Buscar en la tabla…" aria-label="Buscar en la tabla">
+       <div style="overflow:auto;max-height:60vh;margin-top:8px"><table id="dxTbl" style="border-collapse:collapse;font-size:12px;white-space:nowrap"></table></div></div>`);
   $("dxTabs").addEventListener("click",e=>{const b=e.target.closest("[data-dx]");if(!b)return;
-    dxSel=b.dataset.dx;[...$("dxTabs").children].forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.dx===dxSel)));dxPintar()});
+    dxSel=b.dataset.dx;[...$("dxTabs").children].forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.dx===dxSel)));
+    dxQ="";if($("dxQ"))$("dxQ").value="";/* al cambiar de formato la búsqueda anterior no tiene sentido */
+    dxPintar()});
   $("dxQ").addEventListener("input",e=>{dxQ=e.target.value;dxTabla()});
 }
 
@@ -4681,7 +4688,7 @@ function dxMontar(){
 function dxVerAF(ver){
   const sec=$("v-dash");if(!sec)return;
   [...sec.children].forEach(el=>{
-    if(el.id==="dxTabs"||el.id==="dxBox"||el.classList.contains("row"))return;
+    if(el.id==="dxTabs"||el.id==="dxBox"||el.id==="dxTblCard"||el.classList.contains("row"))return;
     el.hidden=!ver});
   /* De la fila del título solo son de Auditoría Final el periodo, el subtítulo y el
      interruptor «Histórico + app / Solo app». Se busca por #srcAll y no por ".row":
@@ -4692,19 +4699,36 @@ function dxVerAF(ver){
   $("dxBox").hidden=ver;
 }
 
+/* Trae las hojas del servidor una sola vez y deja la tabla de datos del formato elegido.
+   Vale para los cuatro, Auditoría Final incluida. */
+async function dxCargarTabla(clave,aviso){
+  const nota=$("dxTblNota");
+  if(!dxDatos){
+    $("dxTblSub").textContent="Trayendo los datos…";
+    try{const r=await admin("adminExcelHojas");if(!r||!r.ok)throw new Error((r&&r.msg)||"No se pudieron traer los datos.");dxDatos=r.hojas||{}}
+    catch(e){$("dxTblSub").textContent="";if(nota)nota.textContent=e.message||"No se pudieron traer los datos.";dxFilas=[];dxCab=[];$("dxTbl").innerHTML="";return null}
+  }
+  const hoja=dxDatos[clave];
+  if(nota)nota.textContent=hoja&&hoja.length>1?"Igual que la hoja DATA del libro · misma fuente que «Completar mi Excel»":(aviso||"");
+  if(!hoja||hoja.length<2){dxFilas=[];dxCab=[];$("dxTbl").innerHTML="";$("dxTblSub").textContent="sin filas";return null}
+  dxCab=hoja[0];dxFilas=hoja.slice(1);dxTabla();
+  return hoja;
+}
+
 async function dxPintar(){
   dxMontar();
-  if(dxSel==="af"){dxVerAF(true);renderDash();return}
+  if(dxSel==="af"){
+    dxVerAF(true);renderDash();
+    /* Auditoría Final conserva sus tarjetas de siempre y además gana la tabla de datos */
+    await dxCargarTabla("FINAL","Todavía no hay filas de Auditoría Final en el servidor.");
+    return}
   dxVerAF(false);
   $("dxSrc").textContent="Trayendo los datos del servidor…";
-  if(!dxDatos){
-    try{const r=await admin("adminExcelHojas");if(!r||!r.ok)throw new Error((r&&r.msg)||"No se pudieron traer los datos.");dxDatos=r.hojas||{}}
-    catch(e){$("dxSrc").textContent=e.message||"No se pudieron traer los datos.";return}
-  }
-  const hoja=dxDatos[dxSel];
+  await dxCargarTabla(dxSel,`Todavía no hay reportes de ${DXF[dxSel].t} en el servidor.`);
+  const hoja=dxDatos&&dxDatos[dxSel];
   if(!hoja||hoja.length<2){
     $("dxSrc").textContent=`Todavía no hay reportes de ${DXF[dxSel].t} en el servidor. En cuanto las auditoras empiecen a usar ese formato (o se cargue el histórico), aparecen aquí.`;
-    $("dxKpis").innerHTML="";$("dxTbl").innerHTML="";["dxChMes","dxChDef","dxChGrp"].forEach(id=>{if(charts[id]){charts[id].destroy();delete charts[id]}});
+    $("dxKpis").innerHTML="";["dxChMes","dxChDef","dxChGrp"].forEach(id=>{if(charts[id]){charts[id].destroy();delete charts[id]}});
     return}
   const cab=hoja[0],filas=hoja.slice(1);
   const iF=dxBusca(cab,COL_FECHA),iE=dxBusca(cab,COL_EST),iG=dxBusca(cab,DXF[dxSel].grupo),iD=dxDefCols(cab);
@@ -4753,7 +4777,7 @@ async function dxPintar(){
     .sort((a,b)=>b.p-a.p).slice(0,10);
   hbar("dxChGrp",gg,null);
 
-  dxFilas=filas;dxCab=cab;dxTabla();
+  /* la tabla ya la dejó dxCargarTabla() */
 }
 let dxFilas=[],dxCab=[];
 function dxTabla(){
@@ -4772,7 +4796,11 @@ cargarTablero=function(force){
   dxMontar();
   if(dxSel!=="af"){dxPintar();return}
   dxVerAF(true);
-  return _ct.apply(this,arguments);
+  const r=_ct.apply(this,arguments);
+  /* la tabla de datos de Auditoría Final también se llena al entrar al Tablero,
+     no solo al pulsar su pestaña */
+  dxCargarTabla("FINAL","Todavía no hay filas de Auditoría Final en el servidor.");
+  return r;
 };
 }
 /* ================= v129: la administradora carga auditorías hechas en papel =================

@@ -5,7 +5,7 @@ App web instalable (PWA) del Departamento de Calidad de Samitex S.A. para regist
 - **App publicada:** https://departamento-calidad-samitex.github.io/calidad-samitex/
 - **Acceso de administradoras:** misma dirección con `?admin` (no compartir).
 - **Autora:** Karina Uscubilca Aguilar · Departamento de Calidad Samitex.
-- **Versión actual de la app:** ver `APP_VER` en `index.html` (al 07/12/2026: `cs-v132`).
+- **Versión actual de la app:** ver `APP_VER` en `index.html` (al 07/12/2026: `cs-v133`).
 
 ---
 
@@ -106,6 +106,7 @@ Bloques recientes importantes:
 | v108 / v109 | V°B° múltiple y V°B° sin dejar esperando |
 | v112 / v114 | Tarjeta «Descargar datos para Excel» (CSV por formato); cola de reportes fuera del navegador |
 | v115 | **Completar mi Excel**: la administradora elige su libro Excel y la app le da una copia con los reportes que faltan. Parchea solo el XML necesario dentro del ZIP (JSZip); nunca reescribe el libro original ni usa ExcelJS para escribir. Tablas dinámicas, gráficos, segmentadores y vínculos se conservan intactos. Formatos soportados: Segundas, Telas, Avíos |
+| v133 | **La tabla «Datos» tambien en Auditoria Final**: la v130 se la habia dejado solo a Telas, Avios y Segundas. La tarjeta salio de `#dxBox` a `#dxTblCard`, que cuelga de `#v-dash` y no se esconde nunca, y se llena desde `dxCargarTabla()` para los cuatro formatos (`hojas.FINAL` para Auditoria Final). Tambien se llena al ENTRAR al Tablero, no solo al pulsar la pestana. Al cambiar de formato se limpia la busqueda. |
 | v132 | **Arreglo de la v129**: en Auditoria Final no aparecia la lista de auditoras (en los demas formatos si). Enganchar `loadForm()` no bastaba: al restaurar la sesion guardada, `loadForm()` corre **antes** de que `S.admin` pase a true, el enganche se salia sin montar nada y despues nadie volvia a llamarlo. Ahora tambien se monta al abrir la vista (`go("form")`). |
 | v131 | Detalle del tablero: con un mes al 100 % de rechazo la etiqueta de la barra quedaba cortada (`layout.padding.top`). |
 | v130 | **El Excel dentro del portal**: el Tablero tiene un selector de formato (Auditoria Final, Telas, Avios, Segundas). Cada formato muestra KPIs, % de rechazo por mes, defectos mas repetidos y rechazo por proveedor o procedencia, y debajo la hoja DATA tal cual (mismas columnas, mismo orden) con buscador. Los datos salen de `adminExcelHojas`, la misma llamada que usa «Completar mi Excel», y se calculan en el navegador: **no hace falta tocar `Codigo.gs`**. Auditoria Final se queda igual que antes. |
