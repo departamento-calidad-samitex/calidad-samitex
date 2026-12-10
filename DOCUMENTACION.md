@@ -106,6 +106,7 @@ Bloques recientes importantes:
 | v108 / v109 | V°B° múltiple y V°B° sin dejar esperando |
 | v112 / v114 | Tarjeta «Descargar datos para Excel» (CSV por formato); cola de reportes fuera del navegador |
 | v115 | **Completar mi Excel**: la administradora elige su libro Excel y la app le da una copia con los reportes que faltan. Parchea solo el XML necesario dentro del ZIP (JSZip); nunca reescribe el libro original ni usa ExcelJS para escribir. Tablas dinámicas, gráficos, segmentadores y vínculos se conservan intactos. Formatos soportados: Segundas, Telas, Avíos |
+| v140 | **Preparado el aviso con la app cerrada, y el boton de avisos ya no desaparece.** El boton se ocultaba si el permiso no era `default`, asi que a quien toco «Bloquear» le desaparecia para siempre; ahora sigue visible y explica como desbloquearlo, con una nota debajo que dice en que estado esta ese telefono. Ademas cada telefono se apunta a Web Push (`pushManager.subscribe`) y manda su direccion al servidor con `guardarPush`. **Falta el lado del servidor**: ver la seccion «Avisos con la app cerrada» |
 | v139 | **Las pestañas de formato ya no se esconden, y filtro por artículo, color, OF, proveedor y marca con el total de lo filtrado.** Antes, en Reportes, una pestaña cuyo contador llegaba a cero se ocultaba (`hiOrden`, regla `/\(0\)$/`), así que al filtrar desaparecían Segundas, Proceso o Auditoría Final y no había cómo volver a ellas; ahora se quedan a la vista apagadas (clase `.cero`) si ese formato tiene reportes, y la lista explica que ninguno coincide. Debajo de «Filtros» hay cinco campos encadenados (la OF es `input` con `datalist`: se escribe entera o en parte —coincidencia por «contiene»— o se elige de la lista; los otros cuatro son `select`) que leen tanto la cabecera (`f.c`) como las líneas de las tablas (`f.t`), y encima de la lista una tarjeta con el total de lo filtrado: reportes, prendas de segunda, prendas auditadas, prendas cortadas, prendas en proceso, metros de tela y avíos. Las cantidades suman solo las líneas que coinciden. Entra por `hfAplicar`, así que pestañas, subtítulo y lista cuentan igual |
 | v138 | **Elegir la carpeta ya no te echa atrás.** Al elegir «Carpeta de guardado» salía un aviso de Chrome: «no puede abrir esta carpeta porque contiene archivos del sistema». No es un fallo de la app: el navegador no deja a ninguna página entrar en la raíz de un disco, en Windows, Archivos de programa, AppData ni en la carpeta del perfil (`C:\Users\<usuario>`), y ese aviso lo pinta el propio cuadro del navegador, al que la app no tiene acceso. Tres medidas: `showDirectoryPicker` y `showOpenFilePicker` se envuelven para pasar `startIn:"documents"`, así el cuadro abre en una carpeta permitida (con `id`, el navegador recuerda la última y `startIn` deja de estorbar); una nota bajo cada botón dice qué carpetas no sirven, **antes** de intentarlo; y el `catch` de los dos selectores pasa por `carpetaAviso()`, que distingue cerrar el cuadro (calla), rechazo del navegador (`SecurityError` / `NotAllowedError`: explica cuáles valen) y cualquier otro fallo (lo nombra) |
 | v137 | **El Tablero toma lo que faltaba de los tableros de escritorio** (`Tablero_Auditoria_Samitex`, `_Telas`, `_Segundas`, `_Segundas_vs_Auditoria`, `_TR_Bulk`, en `Desktop\INFORME\DASH`). Tres cosas, no más: los gráficos en rejilla de dos columnas desde 760 px (en el celular siguen de uno en uno); el detalle con pestañas **Rechazadas · Aprobadas · Todas** y la celda de estado en rojo; y **⬇ PDF**, que captura `#v-dash` con html2canvas y lo pagina en A4 con cabecera (título, periodo y los filtros puestos escritos). Lo demás de aquellos tableros ya estaba en la app y no se duplicó: KPIs, lectura rápida, el valor sobre cada barra (`vl:`), el rojo al pasar el umbral y tocar una barra para filtrar. **El 3D se dejó fuera a propósito**: three.js pesa y la app se descarga entera en cada teléfono. Dos detalles de implementación que conviene no deshacer: las pestañas trabajan sobre la tabla ya pintada con un `MutationObserver`, porque las funciones `dx*` viven dentro de un bloque cerrado y no se pueden envolver desde fuera; y la captura limpia la copia en `onclone` en vez de ocultar con CSS, porque `color-mix()` se computa como `color(srgb …)` y html2canvas no sabe leerlo — ocultar no basta, hay que quitar los elementos |
@@ -164,3 +165,63 @@ Bloques recientes importantes:
 - Separar `index.html` en un archivo por módulo (requiere plan y pruebas, la app está en uso diario).
 - Rediseñar la sincronización con Excel sin reescribir archivos de las usuarias.
 - Evaluar si el repositorio debe ser privado (ojo: GitHub Pages gratuito no publica repos privados).
+
+---
+
+## Avisos con la app cerrada: qué falta (desde v140)
+
+Hoy la alerta llega **solo con la app abierta**: la propia app pregunta al servidor cada 60 s
+y entonces muestra banner, pitido, vibración y notificación del sistema. Para que llegue con
+la app cerrada —como un WhatsApp— hace falta que alguien **empuje** el aviso al teléfono.
+
+Lo que ya está hecho (no hay que tocar la app):
+
+- El teléfono pide el permiso y **se apunta** con `pushManager.subscribe` (`v140`).
+- Manda su dirección al servidor llamando a **`guardarPush(token, json)`**.
+- El `sw.js` ya recibe el aviso: el evento `push` muestra la notificación.
+- Si el permiso ya estaba dado, el teléfono se apunta solo a los 4 segundos de abrir la app.
+
+### 1. La clave pública, en `config.js`
+
+```js
+window.AF_VAPID = "<clave pública VAPID, en base64url>";
+```
+
+Es pública por diseño y puede ir en el repositorio. **La clave privada no**: se queda donde
+se monte el envío. Mientras `AF_VAPID` no exista, nada falla: la app sigue avisando con la
+app abierta y la nota bajo el botón lo dice.
+
+### 2. `guardarPush` en `Código.gs`
+
+Recibe el token de sesión y un JSON con la dirección del teléfono, y lo guarda junto a la
+persona (una fila por teléfono: alguien puede tener celular y computadora).
+
+```json
+{ "endpoint": "https://fcm.googleapis.com/fcm/send/…",
+  "p256dh": "…", "auth": "…",
+  "ver": "cs-v140", "equipo": "…", "fecha": "2026-12-10T22:37:20.586Z" }
+```
+
+Debe responder `{ok:true}`. Si responde otra cosa, la app lo reintenta la próxima vez y la
+nota bajo el botón avisa que el servidor todavía no la guarda.
+
+### 3. Quién envía
+
+Al guardar un reporte que deja a alguien con pendientes, hay que enviarle un Web Push a cada
+dirección suya. Dos caminos:
+
+- **Firebase Cloud Messaging**: Apps Script puede llamar a la API de FCM con una cuenta de
+  servicio (firma RS256, que sí sabe hacer con `Utilities.computeRsaSha256Signature`).
+- **Web Push directo (RFC 8291)**: necesita firmar el JWT de VAPID con **ES256**
+  (ECDSA P-256), que las utilidades de Apps Script **no** traen. Haría falta una pieza
+  intermedia (por ejemplo un Cloudflare Worker) o una implementación propia.
+
+El cuerpo que entiende `sw.js` es: `{titulo, texto, tag}`. Si el aviso llega sin datos,
+igual muestra el texto por defecto.
+
+### Lo que no se puede resolver así
+
+- **iPhone**: solo recibe avisos si la app está **instalada en la pantalla de inicio**
+  (iOS 16.4 en adelante). En Safari con la pestaña suelta, no.
+- Si la persona bloqueó los avisos, ningún servidor los hace llegar: tiene que
+  desbloquearlos en los ajustes. Desde v140 el botón le dice cómo.

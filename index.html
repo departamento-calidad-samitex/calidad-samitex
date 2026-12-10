@@ -3270,7 +3270,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v139";
+const APP_VER="cs-v140";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3280,6 +3280,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v140",f:"10/12/2026",it:[["todos","🔔 El botón de avisos ya no desaparece. Si alguna vez tocaste «Bloquear», el botón se iba para siempre y no había cómo recuperar los avisos; ahora sigue ahí y te dice, paso a paso, cómo desbloquearlos en tu teléfono. Debajo del botón dice siempre cómo estás: si los avisos llegan, si llegan solo con la app abierta, o qué falta."],["adm","📡 Preparado el aviso con la app cerrada. Cada teléfono ya se apunta solo para recibir avisos, como WhatsApp. Todavía no llegan con la app cerrada porque falta el servidor que los empuje; cuando esté, no habrá que tocar la app."]]},
  {v:"cs-v139",f:"10/12/2026",it:[["todos","🔎 En Reportes, las pestañas de los formatos ya no se esconden. Antes, si el filtro dejaba <b>Segundas</b>, <b>Proceso</b> o <b>Auditoría Final</b> en cero, su pestaña desaparecía y no había cómo volver a ella; ahora se queda a la vista, apagada, y al tocarla te dice que ninguno coincide."],["todos","🧮 Filtro nuevo debajo de «Filtros»: <b>Artículo, color, OF, proveedor, marca</b>. La OF la escribes entera o solo un trozo (poniendo <b>12</b> salen la 1234 y la 1299), o la eliges de la lista con la flechita; los otros cuatro son listas. Eliges uno y los demás se reducen a lo que combina con él. Encima de la lista sale el total de lo filtrado: cuántos reportes y cuántas prendas de segunda, prendas auditadas, prendas cortadas, metros de tela o avíos suman. Las cantidades cuentan solo las líneas que coinciden."]]},
  {v:"cs-v138",f:"10/12/2026",it:[["adm","📂 Elegir la carpeta ya no te echa atrás. El cuadro abre directo en <b>Documentos</b>, y debajo del botón dice qué carpetas no deja usar el navegador: el disco C:, Windows, Archivos de programa y la carpeta con tu nombre de usuario. Si aun así rechaza una, ahora te explica por qué."]]},
  {v:"cs-v137",f:"10/12/2026",it:[["todos","📊 El Tablero, con el aire de los tableros de la computadora: los gráficos salen de dos en dos cuando la pantalla da para ello (en el celular siguen de uno en uno), el detalle tiene pestañas <b>Rechazadas · Aprobadas · Todas</b>, y hay un botón <b>⬇ PDF</b> que se lleva el tablero tal como lo estás viendo, con los filtros puestos escritos en la cabecera."]]},
@@ -5508,5 +5509,99 @@ function m5UI(){if(S.tab!=="hist")return;const fil=$("hiFil"),lst=$("hiList");if
       ?"Hay reportes de este formato, pero ninguno coincide con lo que estás filtrando. Quita algún filtro o toca «Todos»."
       :"Ningún reporte coincide con lo que estás filtrando. Quita algún filtro o toca «Quitar»."}}
 {const _rh5=renderHist;renderHist=function(){const x=_rh5.apply(this,arguments);try{m5UI()}catch(e){}return x}}
+/* ================= v140: cada teléfono se apunta para recibir avisos aunque la app esté cerrada ================= */
+/* El aviso con la app cerrada necesita que alguien lo empuje desde el servidor. Aquí queda listo
+   todo el lado del teléfono: pide el permiso, se apunta y manda su dirección al servidor.
+   Falta solo la clave pública en config.js (window.AF_VAPID) y que el servidor guarde y envíe.
+   Mientras no haya clave, nada de esto estorba: el botón sigue sirviendo para el permiso. */
+const PUSH_K="cs_push",PUSH_OK="cs_push_ok";
+const pushClave=()=>String(window.AF_VAPID||"").trim();
+function pushB64(s){const p="=".repeat((4-s.length%4)%4),b=(s+p).replace(/-/g,"+").replace(/_/g,"/");
+  const r=atob(b),a=new Uint8Array(r.length);for(let i=0;i<r.length;i++)a[i]=r.charCodeAt(i);return a}
+function pushPuede(){return("Notification"in window)&&("serviceWorker"in navigator)&&("PushManager"in window)}
+
+/* se apunta en este teléfono y devuelve la dirección a la que habría que enviarle los avisos */
+async function pushApuntar(){
+  if(!pushPuede()||!pushClave())return null;
+  const reg=await navigator.serviceWorker.ready;
+  let s=await reg.pushManager.getSubscription();
+  if(s&&s.options&&s.options.applicationServerKey){            /* si cambió la clave, se vuelve a apuntar */
+    const vieja=btoa(String.fromCharCode(...new Uint8Array(s.options.applicationServerKey))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+    if(vieja!==pushClave()){try{await s.unsubscribe()}catch(e){}s=null}}
+  if(!s)s=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:pushB64(pushClave())});
+  return s}
+
+/* le pasa al servidor la dirección de este teléfono. Si el servidor todavía no sabe guardarla,
+   queda anotado aquí y se reintenta la próxima vez, sin molestar a nadie. */
+async function pushGuardar(s){
+  if(!s)return false;
+  const d=(s.toJSON&&s.toJSON())||{},k=d.keys||{};
+  const dato={endpoint:d.endpoint||s.endpoint,p256dh:k.p256dh||"",auth:k.auth||"",ver:APP_VER,
+    equipo:(navigator.userAgent||"").slice(0,120),fecha:new Date().toISOString()};
+  ls.set(PUSH_K,dato);
+  if(!S.token)return false;
+  try{const r=await call("guardarPush",S.token,JSON.stringify(dato));
+    const ok=!!(r&&r.ok);ls.set(PUSH_OK,ok?1:0);return ok}
+  catch(e){ls.set(PUSH_OK,0);return false}}
+
+/* ¿cómo está este teléfono? */
+function pushEstado(){
+  if(!("Notification"in window))return{c:"nada",t:"Este teléfono no permite avisos."};
+  const p=Notification.permission;
+  if(p==="denied")return{c:"bloq",t:"Los avisos están bloqueados en este teléfono."};
+  if(p==="default")return{c:"pedir",t:"Todavía no has activado los avisos en este teléfono."};
+  if(!pushClave())return{c:"sinsrv",t:"Avisos activados. Llegan mientras la app está abierta; con la app cerrada todavía no, falta el servidor de avisos."};
+  return ls.get(PUSH_OK,0)?{c:"listo",t:"Avisos activados, también con la app cerrada."}
+    :{c:"aparte",t:"Avisos activados. Este teléfono ya está apuntado, pero el servidor aún no guarda su dirección."}}
+
+/* cómo desbloquearlos: el navegador ya no vuelve a preguntar, hay que ir a los ajustes */
+function pushComoDesbloquear(){
+  const insta=window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches;
+  return insta
+    ?"Abre los Ajustes del teléfono → Aplicaciones → Calidad Samitex → Notificaciones, y actívalas. Luego vuelve aquí."
+    :"En el navegador, toca el candado (o los tres puntos → Información del sitio) junto a la dirección → Permisos → Notificaciones → Permitir. Luego vuelve aquí y recarga."}
+
+/* el botón de avisos: antes desaparecía para siempre si alguien tocaba «Bloquear» */
+const PUSH_BTS=["supAvisos","pendAvisos"];
+function pushBoton(){
+  if(!("Notification"in window))return;
+  const e=pushEstado();
+  PUSH_BTS.forEach(id=>{const bt=$(id);if(!bt)return;
+    bt.hidden=(e.c==="listo"||e.c==="nada"||e.c==="sinsrv");   /* se esconde solo cuando ya no hay nada que tocar; la nota de abajo se queda */
+    bt.textContent=e.c==="bloq"?"🔕 Los avisos están bloqueados · cómo activarlos"
+      :e.c==="pedir"?"🔔 Activar avisos en este teléfono"
+      :e.c==="aparte"?"🔔 Reintentar: apuntar este teléfono"
+      :"🔔 Avisos activados en este teléfono";
+    let n=bt.nextElementSibling;
+    if(!n||!n.classList.contains("pushNota")){bt.insertAdjacentHTML("afterend",'<p class="sub pushNota" style="margin:4px 0 0"></p>');n=bt.nextElementSibling}
+    if(n.textContent!==e.t)n.textContent=e.t;   /* solo si cambió: escribir siempre haría trabajar al vicio */
+    bt.onclick=async()=>{
+      if(Notification.permission==="denied"){
+        if(typeof preguntar==="function")await preguntar("Avisos bloqueados",pushComoDesbloquear(),"Entendido","");
+        else toast(pushComoDesbloquear());
+        pushBoton();return}
+      bt.disabled=true;
+      try{
+        if(Notification.permission==="default"){
+          const p=await Notification.requestPermission();
+          if(p!=="granted"){toast(p==="denied"?"No se activaron los avisos. "+pushComoDesbloquear():"No se activaron los avisos.");return}}
+        if(!pushClave()){toast("✔ Avisos activados. Con la app cerrada todavía no llegan: falta el servidor de avisos.");return}
+        const s=await pushApuntar();
+        const ok=await pushGuardar(s);
+        toast(ok?"✔ Listo: este teléfono recibirá los avisos aunque la app esté cerrada."
+                :"✔ Avisos activados. Falta que el servidor guarde la dirección de este teléfono (le toca a «guardarPush» en Código.gs).")}
+      catch(x){toast("No se pudo apuntar este teléfono: "+(x.message||x.name||""))}
+      finally{bt.disabled=false;pushBoton()}}})}
+
+/* los botones los crean otros bloques cuando se abre su pantalla: se repasan al tocar la app.
+   Nada de observar el documento entero: esta app repinta listas largas a cada rato. */
+addEventListener("load",()=>{let n=0;const t=setInterval(()=>{try{pushBoton()}catch(e){}if(++n>20)clearInterval(t)},700)});
+document.addEventListener("click",()=>setTimeout(()=>{try{pushBoton()}catch(e){}},300),true);
+
+/* a quien ya dijo que sí, se le apunta solo, sin tener que tocar nada */
+addEventListener("load",()=>setTimeout(async()=>{
+  try{if(Notification.permission!=="granted"||!pushClave()||!S.token)return;
+    if(ls.get(PUSH_OK,0))return;
+    const s=await pushApuntar();await pushGuardar(s);pushBoton()}catch(e){}},4000));
 </script>
 </body></html>
