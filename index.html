@@ -3107,7 +3107,7 @@ async function pcCargar(){const c=$("pcCard");if(!c)return;const on=!!(S.admin&&
   if(g.auto&&!PC_AUTO_HECHO&&!PC_RUN&&(xh||dh)){PC_AUTO_HECHO=true;setTimeout(()=>pcGuardar(false),1500)}}
 async function pcPermiso(h,pedir){if(!h)return false;try{const o={mode:"readwrite"};if(await h.queryPermission(o)==="granted")return true;return pedir?(await h.requestPermission(o))==="granted":false}catch(e){return false}}
 $("pcXlsEl").onclick=async()=>{try{const h=await showSaveFilePicker({suggestedName:"Reportes Calidad Samitex.xlsx",types:[{description:"Libro de Excel",accept:{"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":[".xlsx"]}}]});await pcSet("xls",h);$("pcXls").textContent=h.name;toast("Excel elegido: "+h.name)}catch(e){if(e&&e.name!=="AbortError")toast("No se pudo elegir el archivo.")}};
-$("pcDirEl").onclick=async()=>{try{const h=await showDirectoryPicker({mode:"readwrite",id:"cs_proceso"});await pcSet("dir",h);$("pcDir").textContent=h.name;toast("Carpeta elegida: "+h.name)}catch(e){if(e&&e.name!=="AbortError")toast("No se pudo elegir la carpeta.")}};
+$("pcDirEl").onclick=async()=>{try{const h=await showDirectoryPicker({mode:"readwrite",id:"cs_proceso"});await pcSet("dir",h);$("pcDir").textContent=h.name;toast("Carpeta elegida: "+h.name)}catch(e){carpetaAviso(e)}/* v138: explica por qué el navegador la rechazó */};
 $("pcDias").onchange=()=>pcCfgSet({dias:Number($("pcDias").value)||7});
 $("pcAuto").onchange=()=>pcCfgSet({auto:$("pcAuto").checked});
 $("pcGo").onclick=()=>pcGuardar(true);
@@ -3270,7 +3270,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v137";
+const APP_VER="cs-v138";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3280,6 +3280,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v138",f:"10/12/2026",it:[["adm","📂 Elegir la carpeta ya no te echa atrás. El cuadro abre directo en <b>Documentos</b>, y debajo del botón dice qué carpetas no deja usar el navegador: el disco C:, Windows, Archivos de programa y la carpeta con tu nombre de usuario. Si aun así rechaza una, ahora te explica por qué."]]},
  {v:"cs-v137",f:"10/12/2026",it:[["todos","📊 El Tablero, con el aire de los tableros de la computadora: los gráficos salen de dos en dos cuando la pantalla da para ello (en el celular siguen de uno en uno), el detalle tiene pestañas <b>Rechazadas · Aprobadas · Todas</b>, y hay un botón <b>⬇ PDF</b> que se lleva el tablero tal como lo estás viendo, con los filtros puestos escritos en la cabecera."]]},
  {v:"cs-v136",f:"10/12/2026",it:[["aud","📐 Formato nuevo: <b>Revisión de Moldes</b>. Se revisa el molde de cada requerimiento y prenda. Tomas la foto de las piezas, tocas «Iniciar revisión» y el tiempo corre solo; al terminar tocas «Finalizar revisión» y guardas. Un molde rechazado necesita al menos un hallazgo, y uno aprobado no lleva ninguno."],["adm","El formato nuevo se reparte como los demás: en Equipo, dale «Ingreso de datos» a quien deba usarlo."]]},
  {v:"cs-v135",f:"10/12/2026",it:[["adm","🔔 Tú eliges a quién le suena la alerta. En Equipo, debajo de los roles de cada persona, está «Avisarle en el teléfono cuando tenga reportes pendientes»: lo cambias y se guarda solo. Si no lo tocas, se le avisa."]]},
@@ -4561,7 +4562,7 @@ pcGuardar=async function(usuario){if(PC_RUN)return;
   $("pcCarpetaBtn").onclick=async()=>{
     try{const h=await showDirectoryPicker({mode:"readwrite",id:"cs_excel"});
       await pcSet("dir_excel",h);carpetaCargar();toast("Carpeta elegida: "+h.name)}
-    catch(e){if(e&&e.name!=="AbortError")toast("No se pudo elegir la carpeta.")}};
+    catch(e){carpetaAviso(e)}/* v138: explica por qué el navegador la rechazó */};
   $("pcCarpetaOlv").onclick=async()=>{await pcSet("dir_excel",null);carpetaCargar();toast("Carpeta olvidada")};
 
   /* Sobrescribir el onclick de Descargar para usar la carpeta si está disponible */
@@ -5365,5 +5366,50 @@ document.body.insertAdjacentHTML("beforeend",`<style>
  /* mientras se arma el PDF, la pantalla no se toca: lo que sobra se quita de la copia (onclone) */
  body.dashPdfing #v-dash{cursor:progress}
 </style>`);
+/* ================= v138: que el navegador no te eche atrás al elegir la carpeta =================
+   Al elegir «Carpeta de guardado» salía un aviso de Chrome: «no puede abrir esta carpeta porque
+   contiene archivos del sistema». No es un fallo de la app: el navegador no deja que ninguna página
+   entre en el disco entero, en Windows, en Archivos de programa, en AppData ni en la carpeta que
+   lleva tu nombre de usuario (C:\Users\tu-nombre). Ese aviso lo pinta el navegador dentro de su
+   propio cuadro de elegir carpeta, así que la app ni se entera: no hay forma de cambiarlo desde aquí.
+
+   Lo que sí se puede hacer, y es lo que hace este bloque:
+     1. Abrir el cuadro directamente en Documentos, que es una carpeta permitida, en vez de donde el
+        navegador quiera. Así cuesta mucho más toparse con una bloqueada.
+     2. Decirlo en la pantalla, debajo del botón, antes de que pase.
+     3. Si aun así el navegador se niega, explicar por qué en vez del escueto «No se pudo». */
+
+/* 1. el cuadro abre en Documentos. Vale para las dos carpetas: la de los Excel y la de los PDF de
+      Proceso. Con `id` el navegador recuerda la última elegida, y entonces `startIn` ya no estorba. */
+if(typeof window.showDirectoryPicker==="function"){
+  const elegir0=window.showDirectoryPicker.bind(window);
+  window.showDirectoryPicker=function(o){return elegir0({startIn:"documents",...(o||{})})};
+}
+if(typeof window.showOpenFilePicker==="function"){
+  const abrir0=window.showOpenFilePicker.bind(window);
+  window.showOpenFilePicker=function(o){return abrir0({startIn:"documents",...(o||{})})};
+}
+
+/* 3. un mensaje que explique, cuando el navegador rechaza la carpeta */
+const MLD_CARPETA_NO="Esa carpeta no la deja abrir el navegador. Elige una dentro de Documentos o del Escritorio: no sirven el disco C:, Windows, Archivos de programa ni la carpeta con tu nombre.";
+function carpetaAviso(e){
+  if(!e||e.name==="AbortError")return;                 /* cerró el cuadro: no hay nada que decir */
+  toast(/SecurityError|NotAllowedError|system files/i.test(String(e.name||"")+String(e.message||""))
+    ?MLD_CARPETA_NO:"No se pudo elegir la carpeta: "+(e.message||e.name||""));
+}
+
+/* 2. la nota, debajo de cada botón de elegir carpeta */
+function carpetaNota(){
+  [["pcCarpetaRow","notaCarpExcel"],["pcDirEl","notaCarpProc"]].forEach(([ancla,id])=>{
+    if($(id))return;
+    const el=$(ancla);if(!el)return;
+    const fila=el.classList&&el.classList.contains("pcRow")?el:el.closest(".pcRow");
+    if(!fila)return;
+    fila.insertAdjacentHTML("afterend",
+      `<p class="note" id="${id}" style="margin:0 0 8px 14px;font-size:12px">💡 El navegador no deja elegir el disco <b>C:</b>, <b>Windows</b>, <b>Archivos de programa</b> ni la carpeta con tu nombre de usuario. Elige una <b>dentro</b> de Documentos o del Escritorio; si no tienes una, créala primero.</p>`)})}
+
+/* se monta cuando la pantalla de administradora ya está puesta */
+addEventListener("load",()=>{let n=0;const t=setInterval(()=>{carpetaNota();if(++n>20||($("notaCarpExcel")&&$("notaCarpProc")))clearInterval(t)},700)});
+document.addEventListener("click",()=>setTimeout(carpetaNota,300),true);
 </script>
 </body></html>
