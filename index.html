@@ -3270,7 +3270,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v138";
+const APP_VER="cs-v139";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3280,6 +3280,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v139",f:"10/12/2026",it:[["todos","🔎 En Reportes, las pestañas de los formatos ya no se esconden. Antes, si el filtro dejaba <b>Segundas</b>, <b>Proceso</b> o <b>Auditoría Final</b> en cero, su pestaña desaparecía y no había cómo volver a ella; ahora se queda a la vista, apagada, y al tocarla te dice que ninguno coincide."],["todos","🧮 Filtro nuevo debajo de «Filtros»: <b>Artículo, color, OF, proveedor, marca</b>. La OF la escribes entera o solo un trozo (poniendo <b>12</b> salen la 1234 y la 1299), o la eliges de la lista con la flechita; los otros cuatro son listas. Eliges uno y los demás se reducen a lo que combina con él. Encima de la lista sale el total de lo filtrado: cuántos reportes y cuántas prendas de segunda, prendas auditadas, prendas cortadas, metros de tela o avíos suman. Las cantidades cuentan solo las líneas que coinciden."]]},
  {v:"cs-v138",f:"10/12/2026",it:[["adm","📂 Elegir la carpeta ya no te echa atrás. El cuadro abre directo en <b>Documentos</b>, y debajo del botón dice qué carpetas no deja usar el navegador: el disco C:, Windows, Archivos de programa y la carpeta con tu nombre de usuario. Si aun así rechaza una, ahora te explica por qué."]]},
  {v:"cs-v137",f:"10/12/2026",it:[["todos","📊 El Tablero, con el aire de los tableros de la computadora: los gráficos salen de dos en dos cuando la pantalla da para ello (en el celular siguen de uno en uno), el detalle tiene pestañas <b>Rechazadas · Aprobadas · Todas</b>, y hay un botón <b>⬇ PDF</b> que se lleva el tablero tal como lo estás viendo, con los filtros puestos escritos en la cabecera."]]},
  {v:"cs-v136",f:"10/12/2026",it:[["aud","📐 Formato nuevo: <b>Revisión de Moldes</b>. Se revisa el molde de cada requerimiento y prenda. Tomas la foto de las piezas, tocas «Iniciar revisión» y el tiempo corre solo; al terminar tocas «Finalizar revisión» y guardas. Un molde rechazado necesita al menos un hallazgo, y uno aprobado no lleva ninguno."],["adm","El formato nuevo se reparte como los demás: en Equipo, dale «Ingreso de datos» a quien deba usarlo."]]},
@@ -5411,5 +5412,101 @@ function carpetaNota(){
 /* se monta cuando la pantalla de administradora ya está puesta */
 addEventListener("load",()=>{let n=0;const t=setInterval(()=>{carpetaNota();if(++n>20||($("notaCarpExcel")&&$("notaCarpProc")))clearInterval(t)},700)});
 document.addEventListener("click",()=>setTimeout(carpetaNota,300),true);
+/* ================= v139: las pestañas de formato ya no se esconden, y filtro por artículo, color, OF, proveedor y marca con el total de lo filtrado ================= */
+document.head.insertAdjacentHTML("beforeend",`<style>
+#hiTabs .cero{opacity:.45}
+#m5Tot .kpi{display:flex;gap:16px;flex-wrap:wrap}
+#m5Tot .kpi>div{min-width:92px}
+#m5Tot .kpi b{display:block;font-size:19px;line-height:1.1}
+#m5Tot .kpi span{font-size:12px;color:var(--mut,#888)}
+</style>`);
+
+/* ---- A. una pestaña que el filtro deja en cero se queda a la vista, apagada ---- */
+function m5TabsVer(){document.querySelectorAll("#hiTabs [data-hm]").forEach(b=>{const k=b.dataset.hm;
+  if(k!=="all"&&!HIS.some(r=>(r.mod||"af")===k))return;
+  b.hidden=false;b.classList.toggle("cero",/\(0\)\s*$/.test(b.textContent))})}
+{const _ho=hiOrden;hiOrden=function(){const x=_ho.apply(this,arguments);try{m5TabsVer()}catch(e){}return x}}
+
+/* ---- B. de qué artículo, color, OF, proveedor y marca habla cada reporte ---- */
+const M5K=[["art","Artículo"],["color","Color"],["of","OF / O.C"],["prov","Proveedor"],["marca","Marca"]];
+const M5AL={art:["art"],color:["color","tono"],of:["of","oc"],prov:["prov"],marca:["marca"]};
+const M5={art:"",color:"",of:"",prov:"",marca:""};
+let M5OPEN=false,M5SALVO=null,M5TEC=null;
+const m5v=x=>String(x??"").trim().toUpperCase();
+/* cuánto suma cada formato: unas cantidades están en las líneas de la tabla y otras en la cabecera */
+const M5FILA={segundas:["sg","cant","prendas de segunda"],telas:["rol","mr","metros de tela"],avios:["it","lote","avíos auditados"]};
+const M5CAB={af:[r=>r.lote,"prendas auditadas"],corte:[r=>((r.f||{}).c||{}).lote,"prendas cortadas"],proceso:[r=>((r.f||{}).c||{}).cant,"prendas en proceso"]};
+const M5CACHE=new WeakMap();
+function m5Calc(r){const m=r.mod||"af",f=r.f||{},c=f.c||{},base={};
+  if(m==="af")M5K.forEach(([k])=>base[k]=m5v(k==="of"?r.of:k==="art"?r.art:k==="color"?r.color:""));
+  else M5K.forEach(([k])=>base[k]=m5v(M5AL[k].map(a=>c[a]).filter(x=>String(x??"").trim())[0]||""));
+  const U=[];
+  Object.entries(f.t||{}).forEach(([tk,a])=>{if(!Array.isArray(a))return;a.forEach(x=>{
+    if(!x||typeof x!=="object")return;
+    if(!Object.values(x).some(v=>String(v??"").trim()))return;
+    const u=Object.assign({},base,{_t:tk,_r:x});
+    M5K.forEach(([k])=>{const v=M5AL[k].map(al=>m5v(x[al])).filter(Boolean)[0];if(v)u[k]=v});
+    U.push(u)})});
+  return U.length?U:[Object.assign({},base,{_t:"",_r:null})]}
+function m5Unid(r){let u=M5CACHE.get(r);if(!u){u=m5Calc(r);M5CACHE.set(r,u)}return u}
+const m5Hay=()=>M5K.some(([k])=>!!M5[k]);
+/* la OF se escribe a mano o se elige de la lista: basta con que la contenga */
+const m5Pasa=(u,salvo)=>M5K.every(([k])=>!M5[k]||k===salvo||(k==="of"?String(u[k]||"").includes(M5[k]):u[k]===M5[k]));
+const m5Rep=(r,salvo)=>m5Unid(r).some(u=>m5Pasa(u,salvo));
+
+/* el filtro entra donde ya entran los demás: así cuentan igual las pestañas, el subtítulo y la lista */
+{const _hf=hfAplicar;hfAplicar=function(A){const B=_hf.apply(this,arguments);
+  return(m5Hay()||M5SALVO)?B.filter(r=>m5Rep(r,M5SALVO)):B}}
+
+/* ---- C. los reportes que están saliendo en pantalla ---- */
+function m5Lista(salvo){const an=M5SALVO;M5SALVO=salvo||null;
+  try{let T=HIS.slice();
+    if(HI_MOD!=="all")T=T.filter(r=>(r.mod||"af")===HI_MOD);
+    if(S.hiMode==="R")T=T.filter(r=>r.rej);
+    T=hfAplicar(T);
+    const q=HI_Q;if(q)T=T.filter(r=>NORM([r.of,r.art,r.color,r.cli,r.tal,r.lin,r.aud,...(r.obs||[]).map(o=>o.t),...Object.keys(r.d||{}),...Object.values(r.nombres||{}),JSON.stringify(r.cab||[]),MODULOS[r.mod||"af"].n,dmy(r.fecha),r.fecha].join(" ")).includes(q));
+    return T}
+  finally{M5SALVO=an}}
+
+/* ---- D. las cantidades de lo filtrado ---- */
+function m5Totales(T){const acc=new Map(),add=(n,v)=>{v=Number(v)||0;if(v)acc.set(n,(acc.get(n)||0)+v)};
+  T.forEach(r=>{const m=r.mod||"af",U=m5Unid(r).filter(u=>m5Pasa(u));if(!U.length)return;
+    const ff=M5FILA[m];if(ff)U.forEach(u=>{if(u._t===ff[0]&&u._r)add(ff[2],u._r[ff[1]])});
+    const cb=M5CAB[m];if(cb)add(cb[1],cb[0](r))});
+  return acc}
+
+/* ---- E. el panel y la tarjeta ---- */
+function m5UI(){if(S.tab!=="hist")return;const fil=$("hiFil"),lst=$("hiList");if(!fil||!lst)return;
+  let box=$("m5Fil");
+  if(!box){box=document.createElement("div");box.id="m5Fil";fil.insertAdjacentElement("afterend",box);
+    box.addEventListener("change",e=>{const s=e.target.closest("select[data-m5]");if(!s)return;M5[s.dataset.m5]=s.value;renderHist()});
+    /* la OF se escribe: se espera a que deje de teclear para no repintar en cada letra */
+    box.addEventListener("input",e=>{const i=e.target.closest("input[data-m5]");if(!i)return;
+      const k=i.dataset.m5,v=m5v(i.value);clearTimeout(M5TEC);M5TEC=setTimeout(()=>{if(M5[k]===v)return;M5[k]=v;renderHist()},300)});
+    box.addEventListener("click",e=>{const b=e.target.closest("[data-m5o],[data-m5x]");if(!b)return;
+      if(b.dataset.m5x)M5K.forEach(([k])=>M5[k]="");else M5OPEN=!M5OPEN;renderHist()})}
+  let tot=$("m5Tot");
+  if(!tot){tot=document.createElement("div");tot.id="m5Tot";tot.className="card";tot.style.cssText="padding:10px 12px;gap:6px";lst.insertAdjacentElement("beforebegin",tot)}
+  const n=M5K.filter(([k])=>!!M5[k]).length;
+  const opc=k=>{const m=new Map();m5Lista(k).forEach(r=>{const vis=new Set();m5Unid(r).forEach(u=>{if(m5Pasa(u,k)&&u[k])vis.add(u[k])});vis.forEach(v=>m.set(v,(m.get(v)||0)+1))});
+    return[...m.entries()].sort((a,b)=>a[0].localeCompare(b[0],"es",{numeric:true}))};
+  const _af=document.activeElement,fOF=!!(_af&&_af.dataset&&_af.dataset.m5==="of"),cOF=fOF?(_af.selectionStart||0):0;
+  box.innerHTML=`<div class="card" style="padding:10px 12px;gap:8px"><div class="row" style="justify-content:space-between;flex-wrap:nowrap">
+    <button type="button" class="btn ghost sm" data-m5o="1" aria-expanded="${M5OPEN}">${M5OPEN?"▾":"▸"} Artículo, color, OF, proveedor, marca${n?` (${n})`:""}</button>
+    ${n?`<button type="button" class="btn ghost sm" data-m5x="1">Quitar</button>`:""}</div>
+    ${M5OPEN?`<div class="row" style="gap:8px">${M5K.map(([k,et])=>{const O=opc(k);
+      if(k==="of")return`<label class="fld" style="flex:1 1 150px"><span>${esc(et)}</span><input type="search" data-m5="of" list="dlM5of" value="${esc(M5.of)}" placeholder="Todas · escribe o elige" autocomplete="off" enterkeyhint="search"><datalist id="dlM5of">${O.slice(0,400).map(([v,c])=>`<option value="${esc(v)}">${esc(v)} (${fmt(c)})</option>`).join("")}</datalist></label>`;
+      return`<label class="fld" style="flex:1 1 150px"><span>${esc(et)}</span><select data-m5="${k}"${O.length?"":" disabled"}><option value="">${O.length?"Todos":"— no hay —"}</option>${O.map(([v,c])=>`<option value="${esc(v)}"${M5[k]===v?" selected":""}>${esc(title(v))} (${fmt(c)})</option>`).join("")}</select></label>`}).join("")}</div>
+    <p class="sub" style="margin:0">La OF la escribes entera o en parte, o la eliges de la lista. En los demás, eliges uno y el resto se reduce a lo que combina con él.</p>`:""}</div>`;
+  if(fOF){const i=box.querySelector('input[data-m5="of"]');if(i){i.focus();try{i.setSelectionRange(cOF,cOF)}catch(e){}}}
+  const T=m5Lista(),A=m5Totales(T);
+  tot.innerHTML=`<div class="kpi"><div><b>${fmt(T.length)}</b><span>${T.length===1?"reporte":"reportes"}</span></div>
+    ${[...A.entries()].map(([et,v])=>`<div><b>${fmt(v)}</b><span>${esc(et)}</span></div>`).join("")}</div>
+    ${m5Hay()?`<p class="sub" style="margin:0">Las cantidades suman solo las líneas que coinciden con lo que estás filtrando.</p>`:""}`;
+  if(!T.length&&HIS.length){const e=lst.querySelector(".empty");
+    if(e)e.textContent=HI_MOD!=="all"&&HIS.some(r=>(r.mod||"af")===HI_MOD)
+      ?"Hay reportes de este formato, pero ninguno coincide con lo que estás filtrando. Quita algún filtro o toca «Todos»."
+      :"Ningún reporte coincide con lo que estás filtrando. Quita algún filtro o toca «Quitar»."}}
+{const _rh5=renderHist;renderHist=function(){const x=_rh5.apply(this,arguments);try{m5UI()}catch(e){}return x}}
 </script>
 </body></html>
