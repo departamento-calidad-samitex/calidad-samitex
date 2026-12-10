@@ -3270,7 +3270,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v135";
+const APP_VER="cs-v136";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3280,6 +3280,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v136",f:"10/12/2026",it:[["aud","📐 Formato nuevo: <b>Revisión de Moldes</b>. Se revisa el molde de cada requerimiento y prenda. Tomas la foto de las piezas, tocas «Iniciar revisión» y el tiempo corre solo; al terminar tocas «Finalizar revisión» y guardas. Un molde rechazado necesita al menos un hallazgo, y uno aprobado no lleva ninguno."],["adm","El formato nuevo se reparte como los demás: en Equipo, dale «Ingreso de datos» a quien deba usarlo."]]},
  {v:"cs-v135",f:"10/12/2026",it:[["adm","🔔 Tú eliges a quién le suena la alerta. En Equipo, debajo de los roles de cada persona, está «Avisarle en el teléfono cuando tenga reportes pendientes»: lo cambias y se guarda solo. Si no lo tocas, se le avisa."]]},
  {v:"cs-v134",f:"10/12/2026",it:[["adm","🔔 El aviso de reportes nuevos ya no es solo para supervisores. Si das V°B° o firmas, la app te avisa con banner, sonido y notificación cuando te llega algo: administradora, Jefatura de Calidad, Jefatura de Planta y Gerencia de Producción. La primera vez toca «Activar avisos en este teléfono» en tu tarjeta de pendientes."]]},
  {v:"cs-v133",f:"07/12/2026",it:[["adm","📊 Auditoría Final también tiene ahora la tabla «Datos» al final del Tablero, igual que Telas, Avíos y Segundas: la hoja DATA tal cual, con buscador."]]},
@@ -5113,5 +5114,127 @@ $("asList").addEventListener("click",async e=>{const b=e.target.closest("[data-a
     catch(x){if(st){st.className="err";st.textContent="Sin conexión: no se guardó."}s.value=antes||valor(leer(a))}
     finally{s.disabled=false}});
 })();
+/* ================= v136: Revisión de Moldes, traída del SIG como un formato más =================
+   El submódulo 5.1 «Calidad de Moldes» del SIG (Postgres + Flask) vive en la red interna y no llega
+   al celular. Aquí se replican sus funciones y su estructura sobre el formulario genérico de la app,
+   para que la revisión se pueda hacer en planta, en el teléfono y sin señal.
+
+   Lo que se conserva del original, porque son las reglas del proceso:
+     · Solo Aprobado o Rechazado. No hay punto medio.
+     · Un Rechazado exige al menos un hallazgo: no se rechaza sin decir por qué.
+     · Un Aprobado no lleva hallazgos.
+     · La revisión se INICIA con la foto de las piezas y luego se FINALIZA; el tiempo queda registrado.
+     · Cada hallazgo lleva su tipo de defecto; los tipos son una ayuda, no una lista cerrada.
+
+   Lo que cambia, y por qué:
+     · El tiempo lo marca el reloj del celular, no el del servidor: en planta puede no haber señal.
+       Por eso el tiempo se guarda como dato del reporte y no como medida oficial.
+     · No hay anulación ni ✓ «corregido»: en esta app un reporte no se edita una vez enviado, que es
+       la misma idea del original («la revisión no se edita, se crea una nueva»).
+     · Lo que el SIG guarda en Postgres, aquí viaja por el mismo camino que los otros siete formatos. */
+
+MODULOS.moldes={n:"Revisión de Moldes",cod:"código por asignar",ver:"V.01 - 10/12/2026",
+  d:"Molde por requerimiento y prenda · Aprobado / Rechazado",ic:"MO",t:"REPORTE DE REVISIÓN DE MOLDES"};
+if(!MOD_IDS.includes("moldes"))MOD_IDS.push("moldes");
+
+/* Tipos de defecto con que arrancó el módulo en el SIG. No es un catálogo cerrado: salieron de las
+   libretas de Calidad y la auditora puede escribir cualquier otro. */
+const MLD_TIPOS=["Piquetes","Entretela","Mal escalado","Medidas fuera de tolerancia","Pieza faltante",
+  "Adaptación de variante","Forro / basta"];
+const MLD_PRENDAS=["Saco","Camisa","Pantalón","Blusa","Falda","Chaleco"];
+
+FORMS.moldes=[
+ ["nota","Toma primero la foto de las piezas del molde y toca «Iniciar revisión»: desde ahí corre el tiempo. Al terminar toca «Finalizar revisión» y guarda el reporte."],
+ ["campos","Datos de la revisión",[["req","Requerimiento"],["prenda","Prenda"],["cli","Cliente"],
+   ["resp","Responsable del molde"],["fecha","Fecha","fecha"],["aud","Auditor","aud"]]],
+ ["tabla","Hallazgos","hz",15,[["tipo","Tipo de defecto"],["vr","Variante"],["texto","Qué se encontró"]]],
+ ["res","Resultado",["APROBADO","RECHAZADO"]],
+ ["fotos","Fotos de las piezas y de los hallazgos",8],
+ ["obs","Observaciones","obs",4],
+ ["firmas",[["A","Auditor de calidad"],["T","Responsable del molde"]]]];
+
+/* el resultado que sugiere la app: con hallazgos, rechazado; sin hallazgos, aprobado */
+const mldFilas=f=>rowsDe(f,"hz").filter(r=>r&&(String(r.tipo||"").trim()||String(r.texto||"").trim()));
+const mfSugeridoV135=mfSugerido;
+mfSugerido=function(f){if(f.mod==="moldes")return mldFilas(f).length?"RECHAZADO":"APROBADO";
+  return mfSugeridoV135(f)};
+
+/* ---- el cronómetro: iniciar con foto, finalizar, y el tiempo a la vista ---- */
+const mldDur=f=>{const a=Number(f.c.mIni||0),b=Number(f.c.mFin||0);return a&&b&&b>a?Math.round((b-a)/1000):0};
+function mldReloj(s){const h=Math.floor(s/3600),m=Math.floor(s%3600/60),g=s%60;
+  return(h?h+" h ":"")+(h||m?m+" min ":"")+g+" s"}
+function mldCard(f){const ini=Number(f.c.mIni||0),fin=Number(f.c.mFin||0),nf=(f.fotos||[]).length;
+  if(!ini)return`<div class="card mld"><h3>⏱ Revisión sin iniciar</h3>
+    <p class="sub">${nf?"Ya tienes la foto. Toca «Iniciar» para que empiece a correr el tiempo.":"Primero toma la foto general de las piezas del molde, abajo. Sin esa foto no se puede iniciar."}</p>
+    <button type="button" class="btn block" data-mld="ini"${nf?"":" disabled"}>Iniciar revisión</button></div>`;
+  if(!fin)return`<div class="card mld viva"><h3>⏱ Revisión en curso</h3>
+    <p class="sub">Comenzó a las ${new Date(ini).toTimeString().slice(0,5)}. Va <b id="mldVivo">${mldReloj(Math.round((Date.now()-ini)/1000))}</b>.</p>
+    <button type="button" class="btn block" data-mld="fin">Finalizar revisión</button></div>`;
+  return`<div class="card mld lista"><h3>⏱ Revisión terminada</h3>
+    <p class="sub">De ${new Date(ini).toTimeString().slice(0,5)} a ${new Date(fin).toTimeString().slice(0,5)} · duró <b>${mldReloj(mldDur(f))}</b>.</p>
+    <button type="button" class="btn ghost sm" data-mld="otra">Volver a iniciar</button></div>`}
+
+const renderMFv135=renderMF;
+renderMF=function(){renderMFv135.apply(this,arguments);const f=S.mf;if(!f||f.mod!=="moldes")return;
+  const b=$("mfBody");if(!b)return;
+  b.insertAdjacentHTML("afterbegin",mldCard(f));                 /* el cronómetro manda: va arriba del todo */
+  b.querySelectorAll('input[data-k="tipo"]').forEach(i=>i.setAttribute("list","dlMLDtipo"));
+  b.querySelectorAll('input[data-c="prenda"]').forEach(i=>i.setAttribute("list","dlMLDprenda"));
+  mldTic()};
+
+let MLD_T=null;
+function mldTic(){clearInterval(MLD_T);MLD_T=setInterval(()=>{const f=S.mf,e=$("mldVivo");
+  if(!e||!f||f.mod!=="moldes"||!f.c.mIni||f.c.mFin){clearInterval(MLD_T);return}
+  e.textContent=mldReloj(Math.round((Date.now()-Number(f.c.mIni))/1000))},1000)}
+
+$("mfBody").addEventListener("click",async e=>{const b=e.target.closest("button[data-mld]");if(!b)return;
+  const f=S.mf;if(!f||f.mod!=="moldes")return;
+  if(b.dataset.mld==="ini"){
+    if(!(f.fotos||[]).length){toast("Primero toma la foto de las piezas del molde.");return}
+    f.c.mIni=String(Date.now());f.c.mFin=""}
+  if(b.dataset.mld==="fin")f.c.mFin=String(Date.now());
+  if(b.dataset.mld==="otra"){
+    if(!await preguntar("Volver a iniciar","El tiempo que ya mediste se pierde y el reloj arranca de cero. ¿Seguimos?","Sí, volver a iniciar","No"))return;
+    f.c.mIni=String(Date.now());f.c.mFin=""}
+  saveMF();renderMF()},true);
+
+/* el tiempo viaja en el reporte, con su nombre, debajo de los datos de la revisión */
+const mfRecordV135=mfRecord;
+mfRecord=function(f){const r=mfRecordV135.apply(this,arguments);
+  if(f.mod==="moldes"&&r&&r.cab){const d=mldDur(f);
+    r.cab.push(["TIEMPO DE REVISIÓN",d?mldReloj(d):"—"],
+               ["HALLAZGOS",String(mldFilas(f).length)])}
+  return r};
+
+/* ---- las reglas del proceso, antes de que el formulario se envíe ----
+   Va en fase de captura para correr antes del guardado que ya existe, sin tocarlo. */
+$("mfForm").addEventListener("submit",e=>{const f=S.mf;if(!f||f.mod!=="moldes")return;
+  const err=$("mfErr"),hz=mldFilas(f),res=String(f.res||"").toUpperCase(),mal=[];
+  if(!f.c.mIni)mal.push({l:"iniciar la revisión",el:null,msg:"",t:"La revisión no se ha iniciado: toma la foto de las piezas y toca «Iniciar revisión»."});
+  else if(!f.c.mFin)mal.push({l:"finalizar la revisión",el:null,msg:"",t:"La revisión sigue en curso: toca «Finalizar revisión» antes de guardar."});
+  if(!res)mal.push({l:"el resultado",el:document.querySelector("#mfBody [data-res]"),msg:"Elige Aprobado o Rechazado",t:""});
+  else if(res==="RECHAZADO"&&!hz.length)mal.push({l:"un hallazgo",el:document.querySelector('#mfBody input[data-k="tipo"]'),msg:"Escribe qué se encontró",t:"Un molde rechazado necesita al menos un hallazgo: no se rechaza sin decir por qué."});
+  else if(res==="APROBADO"&&hz.length)mal.push({l:"quitar los hallazgos",el:document.querySelector('#mfBody input[data-k="tipo"]'),msg:"Un molde aprobado no lleva hallazgos",t:"Marcaste Aprobado pero hay hallazgos escritos. Si el molde tiene defectos, el resultado es Rechazado."});
+  const sinTipo=rowsDe(f,"hz").some(r=>r&&String(r.texto||"").trim()&&!String(r.tipo||"").trim());
+  if(sinTipo)mal.push({l:"el tipo de cada hallazgo",el:document.querySelector('#mfBody input[data-k="tipo"]'),msg:"Falta el tipo de defecto",t:"Cada hallazgo necesita su tipo de defecto y su descripción."});
+  if(!mal.length)return;
+  e.preventDefault();e.stopImmediatePropagation();
+  limpiaFaltas($("mfForm"));marcaFaltas(mal.filter(x=>x.el&&x.msg));
+  const dicho=mal.find(x=>x.t);
+  err.textContent=dicho?dicho.t:"Falta: "+listaFaltas(mal.map(x=>x.l))+".";err.hidden=false;
+  toast(dicho?dicho.t:"Falta completar "+mal.length+" dato"+(mal.length>1?"s":"")+".")},true);
+
+/* las dos listas de ayuda y el estilo propio del módulo */
+document.body.insertAdjacentHTML("beforeend",
+  `<datalist id="dlMLDtipo">${MLD_TIPOS.map(t=>`<option value="${esc(t)}">`).join("")}</datalist>`+
+  `<datalist id="dlMLDprenda">${MLD_PRENDAS.map(t=>`<option value="${esc(t)}">`).join("")}</datalist>`+
+  `<style>
+   .card.mld{border-left:3px solid var(--line)}
+   .card.mld h3{margin-top:0}
+   .card.mld.viva{border-left-color:var(--gold-ink);background:var(--gold-soft)}
+   .card.mld.lista{border-left-color:var(--good)}
+   .card.mld.viva #mldVivo{font-variant-numeric:tabular-nums;font-weight:700;color:var(--gold-ink)}
+   .card.mld.lista b{color:var(--good)}
+   </style>`);
 </script>
 </body></html>
