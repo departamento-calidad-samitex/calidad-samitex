@@ -1414,6 +1414,10 @@ const FORMS={
 /* ---- permisos por formato: L = solo lectura · E = ingreso de datos ---- */
 S.perm=ls.get("af_perm",{af:"E"});
 const permDe=id=>S.admin?"LE":(S.perm&&S.perm[id])||"";
+/* v135: la administradora decide, persona por persona, a quién le suena la alerta de pendientes.
+   Se guarda como "aviso" dentro de los permisos de cada una (hoja AUDITORES, columna PERMISOS).
+   Si no está puesto, avisa: nadie se queda sin enterarse por un ajuste que nunca se tocó. */
+const avisoOn=()=>S.admin?true:String((S.perm&&S.perm.aviso)||"si").toLowerCase()!=="no";
 const puedeE=id=>permDe(id).includes("E"),puedeL=id=>permDe(id).includes("L");
 function setPerm(p){if(p){S.perm=p;ls.set("af_perm",p)}}
 
@@ -3266,7 +3270,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v134";
+const APP_VER="cs-v135";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3276,6 +3280,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v135",f:"10/12/2026",it:[["adm","🔔 Tú eliges a quién le suena la alerta. En Equipo, debajo de los roles de cada persona, está «Avisarle en el teléfono cuando tenga reportes pendientes»: lo cambias y se guarda solo. Si no lo tocas, se le avisa."]]},
  {v:"cs-v134",f:"10/12/2026",it:[["adm","🔔 El aviso de reportes nuevos ya no es solo para supervisores. Si das V°B° o firmas, la app te avisa con banner, sonido y notificación cuando te llega algo: administradora, Jefatura de Calidad, Jefatura de Planta y Gerencia de Producción. La primera vez toca «Activar avisos en este teléfono» en tu tarjeta de pendientes."]]},
  {v:"cs-v133",f:"07/12/2026",it:[["adm","📊 Auditoría Final también tiene ahora la tabla «Datos» al final del Tablero, igual que Telas, Avíos y Segundas: la hoja DATA tal cual, con buscador."]]},
  {v:"cs-v132",f:"07/12/2026",it:[["adm","🔧 Arreglado: en «Auditoría Final» no aparecía la lista de auditoras (sí salía en los demás formatos). Pasaba al abrir la app con la sesión ya iniciada."]]},
@@ -4964,7 +4969,7 @@ $("asList").addEventListener("click",async e=>{const b=e.target.closest("[data-a
    (ver PLAN-ALERTAS-PUSH.md); el service worker ya sabe mostrarlas cuando existan. */
 (function(){
   const K="sup_avisados";
-  const activo=()=>!!(S.sup&&S.token&&!S.admin&&!S.prueba);
+  const activo=()=>!!(S.sup&&S.token&&!S.admin&&!S.prueba&&avisoOn());/* v135: respeta el ajuste por persona */
   let silencio=ls.get(K,null)===null;/* primera revisión en este teléfono: solo se marca lo que ya había */
   const vistos=new Set(ls.get(K,[]));
   let ultimaFirma="";
@@ -5016,6 +5021,7 @@ $("asList").addEventListener("click",async e=>{const b=e.target.closest("[data-a
   /* quién es esta persona y qué lista le toca mirar */
   function quien(){
     if(S.prueba)return null;
+    if(!avisoOn())return null;                                       /* v135: la administradora se lo apagó */
     if(S.sup&&!S.admin)return null;                                  /* de ese ya se encarga v125 */
     if(S.admin)return {card:"bvCard",sub:"bvSub",txt:"por aprobar",
       dame:async()=>{const r=await admin("adminVBPend");return r&&r.ok?(r.rows||[]):null}};
@@ -5068,6 +5074,44 @@ $("asList").addEventListener("click",async e=>{const b=e.target.closest("[data-a
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)revisar()});
   setTimeout(()=>{botonAvisos();revisar()},4000);
   window.__pendAviso={revisar,vistos,quien};/* para pruebas */
+})();
+/* ================= v135: la administradora elige, persona por persona, a quién le suena la alerta =================
+   El ajuste viaja dentro de los permisos de cada una («aviso»: si / no), por el mismo camino que
+   los roles por formato: hoja AUDITORES, columna PERMISOS. El servidor no necesita saber nada
+   nuevo, solo guardar la clave como guarda las demás; si no la guarda, aquí se dice en pantalla
+   en vez de fingir que quedó puesta.
+   Va aparte del grupo «Rol por formato» a propósito: «Aplicar a todos los formatos» escribe en
+   todos los <select data-pm> de la tarjeta y le pondría «LE» al aviso.
+   Si una persona no tiene el ajuste puesto, se le avisa. Nadie se queda sin enterarse por un
+   ajuste que nunca se tocó. */
+(function(){
+  if(typeof permCard!=="function")return;
+  const leer=a=>{let p={};try{if(a&&a.PERMISOS)p=JSON.parse(a.PERMISOS)}catch(x){}return p};
+  const valor=p=>String(p.aviso||"si").toLowerCase()==="no"?"no":"si";
+  {const _pc=permCard;permCard=function(a){
+    const h=_pc.apply(this,arguments),v=valor(leer(a));
+    return h+`<label class="fld full" style="margin-top:6px"><span>🔔 Avisarle en el teléfono cuando tenga reportes pendientes</span><select data-pmav="${esc(a.DNI)}"><option value="si"${v==="si"?" selected":""}>Sí, avisarle</option><option value="no"${v==="no"?" selected":""}>No avisarle</option></select><small data-pmavst></small></label>`}}
+  /* se guarda al momento de elegir, sin botón aparte */
+  const lista=$("teamList");if(!lista)return;
+  lista.addEventListener("change",async e=>{
+    const s=e.target.closest("[data-pmav]");if(!s)return;
+    const dni=s.dataset.pmav,st=s.parentElement.querySelector("[data-pmavst]"),antes=s.dataset.antes||"";
+    const a=(typeof TEAM!=="undefined"?TEAM:[]).find(x=>String(x.DNI)===String(dni));
+    if(!a){if(st)st.textContent="No se encontró a esta persona.";return}
+    const p=leer(a);p.aviso=s.value;                                  /* los roles por formato van tal cual */
+    s.disabled=true;if(st){st.className="";st.textContent="Guardando…"}
+    try{const r=await admin("adminPermisos",dni,p);
+      if(!r||!r.ok){if(st){st.className="err";st.textContent="No se guardó: "+((r&&r.msg)||"inténtalo otra vez")}s.value=antes||valor(leer(a));return}
+      a.PERMISOS=JSON.stringify(r.permisos||p);
+      const quedo=String((r.permisos||{}).aviso||"").toLowerCase();
+      if(quedo!==s.value){                                            /* el servidor descartó la clave */
+        if(st){st.className="err";st.textContent="El servidor todavía no guarda este ajuste: hay que actualizarlo en Código.gs para que conserve «aviso» en PERMISOS."}
+        return}
+      s.dataset.antes=s.value;
+      if(st){st.className="";st.textContent=s.value==="si"?"✔ Se le avisará":"✔ No se le avisará"}
+      toast(s.value==="si"?"✔ Se le avisará en el teléfono":"✔ Ya no se le avisará")}
+    catch(x){if(st){st.className="err";st.textContent="Sin conexión: no se guardó."}s.value=antes||valor(leer(a))}
+    finally{s.disabled=false}});
 })();
 </script>
 </body></html>
