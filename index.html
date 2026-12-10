@@ -3266,7 +3266,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v133";
+const APP_VER="cs-v134";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3276,6 +3276,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v134",f:"10/12/2026",it:[["adm","🔔 El aviso de reportes nuevos ya no es solo para supervisores. Si das V°B° o firmas, la app te avisa con banner, sonido y notificación cuando te llega algo: administradora, Jefatura de Calidad, Jefatura de Planta y Gerencia de Producción. La primera vez toca «Activar avisos en este teléfono» en tu tarjeta de pendientes."]]},
  {v:"cs-v133",f:"07/12/2026",it:[["adm","📊 Auditoría Final también tiene ahora la tabla «Datos» al final del Tablero, igual que Telas, Avíos y Segundas: la hoja DATA tal cual, con buscador."]]},
  {v:"cs-v132",f:"07/12/2026",it:[["adm","🔧 Arreglado: en «Auditoría Final» no aparecía la lista de auditoras (sí salía en los demás formatos). Pasaba al abrir la app con la sesión ya iniciada."]]},
  {v:"cs-v131",f:"07/12/2026",it:[["adm","📈 Detalle del Tablero: cuando un mes sale 100 % rechazado, la cifra encima de la barra ya no queda cortada."]]},
@@ -5002,6 +5003,71 @@ $("asList").addEventListener("click",async e=>{const b=e.target.closest("[data-a
   document.addEventListener("visibilitychange",()=>{if(!document.hidden&&activo())revisar()});
   setTimeout(()=>{if(activo())revisar()},4000);
   window.__supAviso={revisar,vistos};/* para pruebas */
+})();
+/* ================= v134: la misma alerta para quien aprueba, no solo para el supervisor =================
+   v125 solo se enciende con S.sup && !S.admin, así que la administradora, la Jefatura de Calidad,
+   la Jefatura de Planta y la Gerencia de Producción nunca recibían aviso de lo suyo. Este bloque
+   hace lo mismo que v125 —banner rojo, sonido, vibración y notificación del teléfono— pero con la
+   lista que le toca a cada rol. Al supervisor no se le toca: de él sigue encargándose v125.
+   Como v125, la primera revisión en un teléfono solo marca lo que ya había, para no avisar de
+   golpe de todo lo viejo. El aviso con la app CERRADA sigue necesitando el servidor push. */
+(function(){
+  const K="pend_avisados";
+  /* quién es esta persona y qué lista le toca mirar */
+  function quien(){
+    if(S.prueba)return null;
+    if(S.sup&&!S.admin)return null;                                  /* de ese ya se encarga v125 */
+    if(S.admin)return {card:"bvCard",sub:"bvSub",txt:"por aprobar",
+      dame:async()=>{const r=await admin("adminVBPend");return r&&r.ok?(r.rows||[]):null}};
+    if(!S.token)return null;
+    if(S.jef)return {card:"bvCard",sub:"bvSub",txt:"por aprobar",
+      dame:async()=>{const r=await call("audFirmasPend",S.token);return r&&r.ok!==false?(r.rows||[]):null}};
+    if(S.jp)return {card:"jpCard",sub:"jpSub",txt:"por firmar",
+      dame:async()=>{const r=await call("jpPendientes",S.token);return r&&r.ok!==false?(r.pend||[]):null}};
+    if(S.gp)return {card:"gpCard",sub:"gpSub",txt:"por validar",
+      dame:async()=>{const r=await call("gpPendientes",S.token);return r&&r.ok!==false?(r.pend||[]):null}};
+    return null}
+  let silencio=ls.get(K,null)===null;
+  const vistos=new Set(ls.get(K,[]));
+  const guardar=()=>ls.set(K,[...vistos].slice(-400));
+  function pitido(){try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const c=new C();[880,660,880].forEach((f,i)=>{const o=c.createOscillator(),g=c.createGain();o.type="square";o.frequency.value=f;g.gain.value=.07;o.connect(g);g.connect(c.destination);o.start(c.currentTime+i*.24);o.stop(c.currentTime+i*.24+.17)})}catch(e){}}
+  function banner(n,q){let b=$("pendAlerta");
+    if(!b){document.body.insertAdjacentHTML("beforeend",`<div id="pendAlerta" role="alert" style="position:fixed;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top,0px));z-index:70;background:#c62828;color:#fff;border-radius:12px;padding:12px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 6px 24px #0008" hidden><b style="flex:1;font-size:15px" id="pendAlertaTx"></b><button type="button" class="btn sm" id="pendAlertaVer" style="background:#fff;color:#c62828">Ver</button><button type="button" class="btn ghost sm" id="pendAlertaX" aria-label="Cerrar" style="color:#fff;border-color:#fff8">✕</button></div>`);
+      b=$("pendAlerta");$("pendAlertaX").onclick=()=>{b.hidden=true};
+      $("pendAlertaVer").onclick=()=>{b.hidden=true;const w=quien();if(S.tab!=="home")go("home");setTimeout(()=>{const l=$(w?w.card:"");if(l)l.scrollIntoView({behavior:"smooth",block:"start"})},150)}}
+    $("pendAlertaTx").textContent=`🔔 ${n} reporte${n===1?"":"s"} nuevo${n===1?"":"s"} ${q.txt}`;b.hidden=false}
+  async function notificar(n,q){
+    try{if(navigator.vibrate)navigator.vibrate([250,120,250,120,500])}catch(e){}
+    pitido();
+    try{if("Notification" in window&&Notification.permission==="granted"&&navigator.serviceWorker){const reg=await navigator.serviceWorker.ready;
+      reg.showNotification("Calidad Samitex",{body:`${n} reporte${n===1?"":"s"} nuevo${n===1?"":"s"} ${q.txt}`,tag:"pendiente-aprobar",renotify:true,requireInteraction:true,vibrate:[250,120,250,120,500],icon:"icon-192.png"})}}catch(e){}}
+  async function revisar(){
+    const q=quien();if(!q)return;
+    try{const lista=await q.dame();if(!lista)return;
+      const ids=lista.map(x=>x&&x.id).filter(Boolean);
+      const nuevos=ids.filter(id=>!vistos.has(id));
+      ids.forEach(id=>vistos.add(id));guardar();
+      if(nuevos.length&&!silencio){banner(nuevos.length,q);notificar(nuevos.length,q)}
+      silencio=false}
+    catch(e){}}
+  /* botón para activar las notificaciones, en la tarjeta que le toca a cada rol */
+  function botonAvisos(){
+    const q=quien();if(!q||!("Notification" in window))return;
+    if($("pendAvisos"))return;
+    const sub=$(q.sub);if(!sub)return;
+    sub.insertAdjacentHTML("afterend",`<button type="button" class="btn ghost sm" id="pendAvisos" hidden>🔔 Activar avisos en este teléfono</button>`);
+    const bt=$("pendAvisos");
+    const estado=()=>{bt.hidden=Notification.permission!=="default"};
+    estado();
+    bt.onclick=async()=>{try{const p=await Notification.requestPermission();estado();toast(p==="granted"?"✔ Avisos activados":"No se activaron los avisos. Puedes cambiarlo en los ajustes del navegador.")}catch(e){toast("Este teléfono no permite avisos desde la app.")}}}
+  /* al abrir su pantalla se revisa de inmediato: lo que ya está a la vista cuenta como visto */
+  for(const f of ["bvCargar","jpCargar","gpCargar"]){
+    if(typeof window[f]!=="function")continue;
+    const _o=window[f];window[f]=async function(){const r=await _o.apply(this,arguments);botonAvisos();revisar();return r}}
+  setInterval(revisar,60000);
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)revisar()});
+  setTimeout(()=>{botonAvisos();revisar()},4000);
+  window.__pendAviso={revisar,vistos,quien};/* para pruebas */
 })();
 </script>
 </body></html>
