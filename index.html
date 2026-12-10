@@ -3270,7 +3270,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v136";
+const APP_VER="cs-v137";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3280,6 +3280,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v137",f:"10/12/2026",it:[["todos","📊 El Tablero, con el aire de los tableros de la computadora: los gráficos salen de dos en dos cuando la pantalla da para ello (en el celular siguen de uno en uno), el detalle tiene pestañas <b>Rechazadas · Aprobadas · Todas</b>, y hay un botón <b>⬇ PDF</b> que se lleva el tablero tal como lo estás viendo, con los filtros puestos escritos en la cabecera."]]},
  {v:"cs-v136",f:"10/12/2026",it:[["aud","📐 Formato nuevo: <b>Revisión de Moldes</b>. Se revisa el molde de cada requerimiento y prenda. Tomas la foto de las piezas, tocas «Iniciar revisión» y el tiempo corre solo; al terminar tocas «Finalizar revisión» y guardas. Un molde rechazado necesita al menos un hallazgo, y uno aprobado no lleva ninguno."],["adm","El formato nuevo se reparte como los demás: en Equipo, dale «Ingreso de datos» a quien deba usarlo."]]},
  {v:"cs-v135",f:"10/12/2026",it:[["adm","🔔 Tú eliges a quién le suena la alerta. En Equipo, debajo de los roles de cada persona, está «Avisarle en el teléfono cuando tenga reportes pendientes»: lo cambias y se guarda solo. Si no lo tocas, se le avisa."]]},
  {v:"cs-v134",f:"10/12/2026",it:[["adm","🔔 El aviso de reportes nuevos ya no es solo para supervisores. Si das V°B° o firmas, la app te avisa con banner, sonido y notificación cuando te llega algo: administradora, Jefatura de Calidad, Jefatura de Planta y Gerencia de Producción. La primera vez toca «Activar avisos en este teléfono» en tu tarjeta de pendientes."]]},
@@ -5236,5 +5237,133 @@ document.body.insertAdjacentHTML("beforeend",
    .card.mld.viva #mldVivo{font-variant-numeric:tabular-nums;font-weight:700;color:var(--gold-ink)}
    .card.mld.lista b{color:var(--good)}
    </style>`);
+/* ================= v137: el Tablero, con el aire de los tableros de escritorio =================
+   Los tableros que el área usa en la computadora (Auditoría Samitex, Telas, Segundas, Segundas vs
+   Auditoría, TR Bulk) ya traían resueltas tres cosas que aquí faltaban. Se traen esas tres, no más:
+
+     1. Los gráficos de dos en dos cuando la pantalla da para ello. En el celular siguen de uno en
+        uno: dos columnas en 380 px no se leen.
+     2. El detalle con sus pestañas —Rechazadas, Aprobadas, Todas— sobre el buscador que ya había.
+     3. Llevarse el tablero en PDF, con lo que se está viendo y los filtros puestos escritos.
+
+   Lo demás de aquellos tableros ya estaba: los KPIs, la lectura rápida, el valor escrito sobre cada
+   barra, el rojo al pasar el umbral y tocar una barra para filtrar. No se duplicó nada.
+   El 3D de aquellos tableros se deja fuera a propósito: three.js pesa, la app se descarga entera en
+   cada teléfono y una escena girando en una pantalla de celular no se lee. */
+
+/* ---- 1. los gráficos de dos en dos ---- */
+function dashRejilla(){const v=$("v-dash");if(!v||v.querySelector(".dashGrid"))return;
+  const cards=[...v.children].filter(el=>el.classList.contains("card")&&el.querySelector("canvas"));
+  if(cards.length<2)return;
+  const g=document.createElement("div");g.className="dashGrid";
+  cards[0].parentNode.insertBefore(g,cards[0]);cards.forEach(c=>g.appendChild(c))}
+
+/* ---- 2. el detalle con pestañas ----
+   Las funciones de la tabla viven dentro de un bloque cerrado del archivo, así que desde aquí no se
+   pueden envolver. Se trabaja sobre la tabla ya pintada: se leen sus propias filas y se ocultan las
+   que no tocan. Como el buscador la vuelve a pintar, un observador repone el filtro cada vez. */
+let DXT="all";
+const DXT_OPC=[["rej","Rechazadas"],["ok","Aprobadas"],["all","Todas"]];
+const dxEsRech=v=>/^(rechaz|no conforme|\s*nc\b|reprob|desaprob)/i.test(String(v||"").trim());
+function dxColEstado(){const th=document.querySelectorAll("#dxTbl thead th");
+  for(let i=0;i<th.length;i++)if(/^(estado|status|resultado|dictamen|condici[oó]n(\s+final)?)$/i.test(th[i].textContent.trim()))return i;
+  return -1}
+
+function dxFiltrar(){const tb=$("dxTbl");if(!tb)return;
+  const ci=dxColEstado(),filas=[...tb.querySelectorAll("tbody tr")];
+  if(ci<0||!filas.length){const t=$("dxTabsEst");if(t)t.hidden=true;return}
+  const t=$("dxTabsEst");if(t)t.hidden=false;
+  let vistas=0;
+  filas.forEach(tr=>{const c=tr.children[ci];const rech=dxEsRech(c?c.textContent:"");
+    const ok=DXT==="all"||(DXT==="rej"?rech:!rech);
+    tr.hidden=!ok;if(ok)vistas++;
+    if(c&&!c.dataset.pint){c.dataset.pint="1";if(rech){c.style.color="var(--crit)";c.style.fontWeight="600"}}});
+  const s=$("dxTblSub");
+  if(s){const base=s.dataset.base||s.textContent;s.dataset.base=base;
+    s.textContent=DXT==="all"?base:`${fmt(vistas)} ${DXT==="rej"?"rechazadas":"aprobadas"} · ${base}`}}
+
+function dxPestanas(){const card=$("dxTblCard");if(!card||$("dxTabsEst"))return;
+  const hd=card.querySelector(".hd");if(!hd)return;
+  hd.insertAdjacentHTML("afterend",`<div class="seg wide dxTabs" id="dxTabsEst" hidden style="margin:8px 0">${
+    DXT_OPC.map(([k,t])=>`<button type="button" data-dxt="${k}" aria-pressed="${DXT===k}">${t}</button>`).join("")}</div>`);
+  card.addEventListener("click",e=>{const b=e.target.closest("[data-dxt]");if(!b)return;
+    DXT=b.dataset.dxt;
+    card.querySelectorAll("[data-dxt]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));
+    dxFiltrar()});   /* el texto base no se borra aquí: ya está guardado y vendría contaminado */
+  const tb=$("dxTbl");
+  if(tb)new MutationObserver(()=>{const s=$("dxTblSub");if(s)delete s.dataset.base;dxFiltrar()})
+    .observe(tb,{childList:true,subtree:true})}
+/* ---- 3. llevarse el tablero en PDF ---- */
+function dashFiltrosTexto(){const L=[];
+  if(S.dash.mes)L.push("Mes: "+title(S.dash.mes));
+  for(const [k,id,all] of (typeof DF!=="undefined"?DF:[]))if(S.dash[k])L.push(($(id).previousElementSibling?$(id).previousElementSibling.textContent:k)+": "+title(S.dash[k]));
+  L.push(S.dash.src==="app"?"Solo lo de la app":"Histórico + app");
+  return L.join(" · ")}
+
+async function dashPDF(){
+  if(!window.html2canvas||!window.jspdf){toast("Faltan las librerías del PDF: abre la app una vez con internet.");return}
+  const bt=$("dashPdf"),txt=bt?bt.textContent:"";
+  if(bt){bt.disabled=true;bt.textContent="Armando PDF…"}
+  document.body.classList.add("dashPdfing");
+  try{
+    const v=$("v-dash"),W=210,H=297,M=8;
+    /* El CSS de la app usa color-mix(), que el navegador calcula como color(srgb …) y html2canvas no
+       sabe leer: revienta la captura. Por eso, en la copia que se imprime, se quitan los mandos (que
+       además no pintan nada en un papel) y se apagan sombras y bordes mezclados. */
+    const lienzo=await html2canvas(v,{scale:2,backgroundColor:getComputedStyle(document.body).backgroundColor||"#fff",useCORS:true,logging:false,
+      onclone:d=>{const c=d.getElementById("v-dash");if(!c)return;
+        c.querySelectorAll(".btn,button[onclick],.hscroll,label.fld,.seg:not(.dxTabs)").forEach(el=>el.remove());
+        c.querySelectorAll(".dxTabs button").forEach(b=>{if(b.getAttribute("aria-pressed")!=="true")b.remove()});
+        const s=d.createElement("style");
+        s.textContent="#v-dash *{box-shadow:none!important}#v-dash *{border-color:var(--line)!important}";
+        d.head.appendChild(s)}});
+    /* si no hay nada que capturar, mejor decirlo que entregar un PDF en blanco */
+    if(!lienzo.width||!lienzo.height){toast("El tablero todavía no tiene nada que imprimir.");return}
+    const doc=new jspdf.jsPDF({orientation:"p",unit:"mm",format:"a4",compress:true});
+    /* la cabecera, como en los tableros de escritorio */
+    const per=$("dPer")?$("dPer").textContent:"",fil=dashFiltrosTexto();
+    doc.setFont("helvetica","bold");doc.setFontSize(15);doc.text("Tablero de Calidad"+(per?" · "+per:""),M,14);
+    doc.setFont("helvetica","normal");doc.setFontSize(8.5);doc.setTextColor(110);
+    doc.text(fil||"Sin filtros",M,19.5,{maxWidth:W-M*2});
+    doc.text("Samitex · Departamento de Gestión de Calidad · "+dmy(today()),M,24,{maxWidth:W-M*2});
+    doc.setTextColor(0);
+    const top=29,util=H-top-10,anchoMM=W-M*2,altoMM=lienzo.height*anchoMM/lienzo.width;
+    const pxPorMM=lienzo.width/anchoMM,trozoPx=Math.floor(util*pxPorMM);
+    let y=0,pag=1;const total=Math.max(1,Math.ceil(lienzo.height/trozoPx));
+    while(y<lienzo.height){
+      const alto=Math.min(trozoPx,lienzo.height-y);
+      const c=document.createElement("canvas");c.width=lienzo.width;c.height=alto;
+      c.getContext("2d").drawImage(lienzo,0,y,lienzo.width,alto,0,0,lienzo.width,alto);
+      if(pag>1)doc.addPage();
+      doc.addImage(c.toDataURL("image/jpeg",0.92),"JPEG",M,pag===1?top:M,anchoMM,alto/pxPorMM,undefined,"FAST");
+      doc.setFontSize(7.5);doc.setTextColor(130);
+      doc.text(`${pag} de ${total}`,W/2,H-5,{align:"center"});doc.setTextColor(0);
+      y+=alto;pag++}
+    doc.save(`Tablero_Calidad_${today()}.pdf`);
+    toast("PDF del tablero descargado.");
+  }catch(e){toast("No se pudo armar el PDF: "+(e.message||e))}
+  finally{document.body.classList.remove("dashPdfing");if(bt){bt.disabled=false;bt.textContent=txt}}}
+
+/* el botón, al lado de «Actualizar» */
+function dashBoton(){const v=$("v-dash");if(!v||$("dashPdf"))return;
+  const act=v.querySelector('button[onclick*="cargarTablero"]');if(!act)return;
+  act.insertAdjacentHTML("afterend",'<button type="button" class="btn ghost sm" id="dashPdf" style="margin-left:6px">⬇ PDF</button>');
+  $("dashPdf").addEventListener("click",dashPDF)}
+
+/* se monta cuando el tablero ya está en pantalla */
+const renderDashV136=typeof renderDash==="function"?renderDash:null;
+if(renderDashV136)renderDash=function(){const r=renderDashV136.apply(this,arguments);
+  try{dashBoton();dashRejilla();dxPestanas()}catch(e){}
+  return r};
+addEventListener("load",()=>setTimeout(()=>{try{dashBoton();dashRejilla()}catch(e){}},1200));
+
+document.body.insertAdjacentHTML("beforeend",`<style>
+ .dashGrid{display:grid;grid-template-columns:1fr;gap:14px}
+ @media(min-width:760px){.dashGrid{grid-template-columns:1fr 1fr}}
+ .dashGrid>.card{margin:0;min-width:0}
+ .dxTabs{margin-top:8px}
+ /* mientras se arma el PDF, la pantalla no se toca: lo que sobra se quita de la copia (onclone) */
+ body.dashPdfing #v-dash{cursor:progress}
+</style>`);
 </script>
 </body></html>
