@@ -3270,7 +3270,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v142";
+const APP_VER="cs-v143";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3280,6 +3280,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v143",f:"11/12/2026",it:[["todos","🏷 Los reportes que ya decían «MARCA» ahora dicen <b>JOHN HOLDEN</b>. Se corrige al abrirlos, así que sale bien en la lista, en el Tablero y en el Excel. El PDF que ya está guardado en tu Drive se rehace cuando corriges el reporte o le das el V°B°."]]},
  {v:"cs-v142",f:"11/12/2026",it:[["aud","🏷 En Segundas ya no escribas la marca: en cuanto pones algo en la fila, aparece sola <b>JOHN HOLDEN</b>. Si alguna vez es otra, la borras y escribes la que sea, o la eliges de la lista. Así no vuelve a salir impresa la palabra «MARCA» en el reporte."]]},
  {v:"cs-v141",f:"11/12/2026",it:[["todos","⚡ Dar V°B° y ver el PDF, más rápido. Lo que hacía esperar no era tu celular: era que la app iba y volvía al servidor cuatro veces por cada V°B°, y cada viaje cuesta entre 1 y 3 segundos. Ahora son dos: tu firma se pide una sola vez mientras trabajas, y al terminar ya no se vuelve a cargar la lista entera. Si abres dos veces el mismo PDF, el segundo sale al instante."],["adm","📄 Ver PDF te lo abre directo desde tu Drive, sin esperar a que la app lo arme y lo traiga."]]},
  {v:"cs-v140",f:"10/12/2026",it:[["todos","🔔 El botón de avisos ya no desaparece. Si alguna vez tocaste «Bloquear», el botón se iba para siempre y no había cómo recuperar los avisos; ahora sigue ahí y te dice, paso a paso, cómo desbloquearlos en tu teléfono. Debajo del botón dice siempre cómo estás: si los avisos llegan, si llegan solo con la app abierta, o qué falta."],["adm","📡 Preparado el aviso con la app cerrada. Cada teléfono ya se apunta solo para recibir avisos, como WhatsApp. Todavía no llegan con la app cerrada porque falta el servidor que los empuje; cuando esté, no habrá que tocar la app."]]},
@@ -5709,5 +5710,34 @@ if(!document.getElementById("dlMarca"))
        b.querySelectorAll('input[data-k="marca"]').forEach(i=>i.setAttribute("list","dlMarca"));
    }catch(e){}
    return x}}
+/* ================= v143: donde diga MARCA, dice JOHN HOLDEN ================= */
+/* La v142 lo arregla al escribir, pero los reportes ya guardados seguían diciendo «MARCA».
+   Ahora se corrige en cuanto llegan del servidor, así que sale bien en la lista, en el
+   Tablero, en el Excel y en cualquier PDF que se vuelva a armar. El archivo que ya está
+   en Drive no cambia solo: se rehace al corregir el reporte o al darle el V°B°. */
+const marcaBasura=v=>String(v??"").trim().toUpperCase()==="MARCA";
+function marcaFix(r){
+  try{const t=r&&r.f&&r.f.t&&r.f.t.sg;
+    if(!Array.isArray(t))return 0;
+    let n=0;t.forEach(x=>{if(x&&marcaBasura(x.marca)){x.marca=MARCA_DEF;n++}});
+    return n}
+  catch(e){return 0}}
+function marcaFixTodo(d){
+  try{
+    if(Array.isArray(d))d.forEach(marcaFix);
+    else if(d&&Array.isArray(d.rows))d.rows.forEach(marcaFix);
+    else if(d&&d.f)marcaFix(d);
+  }catch(e){}
+  return d}
+/* todas las listas de reportes pasan por aquí, vengan de donde vengan */
+const MARCA_FN=new Set(["adminReportes","misReportes","verModulo","invReportes",
+  "adminVBPend","supPendientes","supVer","supLista","gpPendientes","gpVer"]);
+{const _c=call;
+ call=async function(fn,...a){const r=await _c.apply(this,arguments);
+   if(MARCA_FN.has(fn))marcaFixTodo(r);
+   return r}}
+/* y al armar el PDF, por si el reporte llegó por otro camino */
+if(typeof pdfDe==="function"){const _pd=pdfDe;
+  pdfDe=function(r,im){try{marcaFix(r)}catch(e){}return _pd.apply(this,arguments)}}
 </script>
 </body></html>
