@@ -3270,7 +3270,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v140";
+const APP_VER="cs-v142";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3280,6 +3280,8 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v142",f:"11/12/2026",it:[["aud","🏷 En Segundas ya no escribas la marca: en cuanto pones algo en la fila, aparece sola <b>JOHN HOLDEN</b>. Si alguna vez es otra, la borras y escribes la que sea, o la eliges de la lista. Así no vuelve a salir impresa la palabra «MARCA» en el reporte."]]},
+ {v:"cs-v141",f:"11/12/2026",it:[["todos","⚡ Dar V°B° y ver el PDF, más rápido. Lo que hacía esperar no era tu celular: era que la app iba y volvía al servidor cuatro veces por cada V°B°, y cada viaje cuesta entre 1 y 3 segundos. Ahora son dos: tu firma se pide una sola vez mientras trabajas, y al terminar ya no se vuelve a cargar la lista entera. Si abres dos veces el mismo PDF, el segundo sale al instante."],["adm","📄 Ver PDF te lo abre directo desde tu Drive, sin esperar a que la app lo arme y lo traiga."]]},
  {v:"cs-v140",f:"10/12/2026",it:[["todos","🔔 El botón de avisos ya no desaparece. Si alguna vez tocaste «Bloquear», el botón se iba para siempre y no había cómo recuperar los avisos; ahora sigue ahí y te dice, paso a paso, cómo desbloquearlos en tu teléfono. Debajo del botón dice siempre cómo estás: si los avisos llegan, si llegan solo con la app abierta, o qué falta."],["adm","📡 Preparado el aviso con la app cerrada. Cada teléfono ya se apunta solo para recibir avisos, como WhatsApp. Todavía no llegan con la app cerrada porque falta el servidor que los empuje; cuando esté, no habrá que tocar la app."]]},
  {v:"cs-v139",f:"10/12/2026",it:[["todos","🔎 En Reportes, las pestañas de los formatos ya no se esconden. Antes, si el filtro dejaba <b>Segundas</b>, <b>Proceso</b> o <b>Auditoría Final</b> en cero, su pestaña desaparecía y no había cómo volver a ella; ahora se queda a la vista, apagada, y al tocarla te dice que ninguno coincide."],["todos","🧮 Filtro nuevo debajo de «Filtros»: <b>Artículo, color, OF, proveedor, marca</b>. La OF la escribes entera o solo un trozo (poniendo <b>12</b> salen la 1234 y la 1299), o la eliges de la lista con la flechita; los otros cuatro son listas. Eliges uno y los demás se reducen a lo que combina con él. Encima de la lista sale el total de lo filtrado: cuántos reportes y cuántas prendas de segunda, prendas auditadas, prendas cortadas, metros de tela o avíos suman. Las cantidades cuentan solo las líneas que coinciden."]]},
  {v:"cs-v138",f:"10/12/2026",it:[["adm","📂 Elegir la carpeta ya no te echa atrás. El cuadro abre directo en <b>Documentos</b>, y debajo del botón dice qué carpetas no deja usar el navegador: el disco C:, Windows, Archivos de programa y la carpeta con tu nombre de usuario. Si aun así rechaza una, ahora te explica por qué."]]},
@@ -5603,5 +5605,109 @@ addEventListener("load",()=>setTimeout(async()=>{
   try{if(Notification.permission!=="granted"||!pushClave()||!S.token)return;
     if(ls.get(PUSH_OK,0))return;
     const s=await pushApuntar();await pushGuardar(s);pushBoton()}catch(e){}},4000));
+/* ================= v141: menos idas al servidor, que es lo que hace esperar ================= */
+/* Medido: cada ida y vuelta al servidor cuesta entre 1,4 y 2,7 segundos, aunque no haga nada.
+   Armar el PDF en el teléfono, en cambio, toma dos décimas por hoja. Lo que se gana es
+   quitando viajes, no acelerando el dibujo. Dar V°B° hacía cuatro: aquí se le quitan dos. */
+
+/* 1. Tu firma se pide una sola vez, no en cada reporte.
+      Solo en memoria y por media hora: una firma no se deja guardada en el teléfono. */
+const FIRMA_FN=new Set(["adminMiFirma","audMiFirma"]),FIRMA_VIDA=30*60*1000;
+let FIRMA_CACHE=null;
+const firmaOlvidar=()=>{FIRMA_CACHE=null};
+function firmaDe(fn){const c=FIRMA_CACHE;
+  return(c&&c.fn===fn&&c.quien===(S.token||"")&&Date.now()-c.t<FIRMA_VIDA)?c.r:null}
+
+/* 2. El mismo PDF no se pide dos veces seguidas. */
+const PDF_CACHE=new Map();
+function pdfRecordar(id,url,nombre){
+  if(!id)return;
+  PDF_CACHE.set(id,{url,nombre});
+  while(PDF_CACHE.size>6){const k=PDF_CACHE.keys().next().value;
+    try{URL.revokeObjectURL(PDF_CACHE.get(k).url)}catch(e){}PDF_CACHE.delete(k)}}
+
+/* una sola envoltura de call para las dos cosas */
+{const _call=call;
+ call=async function(fn,...a){
+   const guardada=FIRMA_FN.has(fn)?firmaDe(fn):null;
+   if(guardada)return guardada;
+   const r=await _call.apply(this,arguments);
+   try{
+     if(FIRMA_FN.has(fn)&&r&&typeof r==="object")FIRMA_CACHE={fn,quien:S.token||"",t:Date.now(),r};
+     if(/GuardarFirma/i.test(fn)&&r&&r.ok)firmaOlvidar();      /* firma nueva: la guardada ya no vale */
+     if((fn==="adminVB"||fn==="audVB")&&r&&r.ok)vbFirmado(a[1]);
+     if(fn==="descargarPdf"&&r&&r.ok&&r.b64){
+       const bin=atob(r.b64),u=new Uint8Array(bin.length);
+       for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+       pdfRecordar(a[1],URL.createObjectURL(new Blob([u],{type:"application/pdf"})),r.nombre)}
+   }catch(e){}
+   return r}}
+
+/* 3. Tras el V°B° ya no se recarga la lista entera: se repinta y ya.
+      El propio V°B° deja el reporte marcado antes de llamar a cargarHist, así que ir al
+      servidor otra vez era pedir lo que ya sabíamos. Se engancha a la respuesta del
+      servidor, no a darVB: darVB abre un cuadro y vuelve enseguida, el V°B° se firma
+      mucho después. Si se firmaron varios de golpe, se recarga como siempre. */
+let VB_ULT=null,VB_N=0;
+function vbFirmado(id){const ahora=Date.now();
+  if(VB_ULT&&ahora-VB_ULT.t<8000)VB_N++;else VB_N=1;
+  VB_ULT={id,t:ahora}}
+if(typeof cargarHist==="function"){const _ch=cargarHist;
+  cargarHist=async function(){
+    if(VB_ULT&&VB_N===1&&Date.now()-VB_ULT.t<5000){const id=VB_ULT.id;VB_ULT=null;
+      try{const h=HIS.find(x=>x.id===id);
+        if(h&&!h.vb){h.vb=Date.now();h.vbNom=(S.me&&S.me.nombre)||""}
+        renderHist();return}
+      catch(e){}}
+    return _ch.apply(this,arguments)}}
+
+/* 4. Ver el PDF: el archivo ya está en Drive. A quien tiene acceso se le abre de una vez;
+      a los demás se les sigue armando como siempre, pero sin repetir el que ya bajaron. */
+function pdfRepDe(id){
+  let r=(typeof HIS!=="undefined"&&HIS&&HIS.find)?HIS.find(x=>x.id===id):null;
+  if(!r&&typeof VER!=="undefined"&&VER&&VER.find)r=VER.find(x=>x.id===id)||null;
+  return r||null}
+if(typeof bajarPdf==="function"){const _bp=bajarPdf;
+  bajarPdf=async function(id,btn){
+    const r=pdfRepDe(id);
+    if(S.admin&&r&&r.pdfId){
+      const w=window.open("https://drive.google.com/file/d/"+encodeURIComponent(r.pdfId)+"/view","_blank","noopener");
+      if(w)return;                                             /* si el teléfono bloqueó la ventana, sigue el camino de siempre */
+    }
+    const ya=PDF_CACHE.get(id);
+    if(ya){const a=document.createElement("a");a.href=ya.url;a.download=ya.nombre;a.target="_blank";a.rel="noopener";
+      document.body.appendChild(a);a.click();a.remove();toast("PDF listo: "+ya.nombre);return}
+    return _bp.apply(this,arguments)}}
+/* ================= v142: la marca ya viene puesta ================= */
+/* En Segundas la marca se tecleaba a mano y salían cosas como la palabra «MARCA» impresa en
+   el reporte. Las prendas son JOHN HOLDEN, así que se pone sola en cuanto la fila tiene algo
+   escrito. Se puede cambiar: es un campo normal, con la lista al lado. */
+const MARCA_DEF="JOHN HOLDEN";
+const MARCAS=[MARCA_DEF];
+/* columnas de la fila de segundas que cuentan como «aquí ya se escribió algo» */
+const MARCA_OTRAS=["art","oc","cant","color","talla","obs","zona","cos","tel","man"];
+/* cuenta como vacía la que está en blanco y también la que repite el nombre de la columna:
+   «MARCA» no es una marca, es lo que se copió del encabezado por no saber qué poner */
+const marcaVacia=v=>{const s=String(v??"").trim().toUpperCase();return!s||s==="MARCA"};
+if(typeof autoFila==="function"){const _af=autoFila;
+  autoFila=function(f,tk,r){const x=_af.apply(this,arguments);
+    try{
+      if(f&&f.mod==="segundas"&&tk==="sg"){
+        const R=rowsDe(f,tk)[r];
+        if(R&&marcaVacia(R.marca)&&MARCA_OTRAS.some(k=>String(R[k]??"").trim()))R.marca=MARCA_DEF;
+      }
+    }catch(e){}
+    return x}}
+/* la lista, por si alguna vez es otra */
+if(!document.getElementById("dlMarca"))
+  document.body.insertAdjacentHTML("beforeend",
+    `<datalist id="dlMarca">${MARCAS.map(m=>`<option value="${m}">`).join("")}</datalist>`);
+{const _rm=renderMF;
+ renderMF=function(){const x=_rm.apply(this,arguments);
+   try{const b=$("mfBody");
+     if(b&&S.mf&&S.mf.mod==="segundas")
+       b.querySelectorAll('input[data-k="marca"]').forEach(i=>i.setAttribute("list","dlMarca"));
+   }catch(e){}
+   return x}}
 </script>
 </body></html>
