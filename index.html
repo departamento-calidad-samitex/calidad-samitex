@@ -3270,7 +3270,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v145";
+const APP_VER="cs-v146";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3280,6 +3280,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v146",f:"11/12/2026",it:[[["adm","aud"],"✍ Arreglada la bandeja <b>Firmas pendientes (V°B°)</b> de la versión anterior: a la auditora con poder de firma le aparecía el Inicio de Jefatura, sin la lista de procesos, así que no podía entrar a sus formatos. Ya no: ve su Inicio de siempre y además la bandeja para firmar."]]},
  {v:"cs-v145",f:"11/12/2026",it:[["adm","👥 «Equipo y accesos» cabe ahora en una pantalla. Las personas salen agrupadas por cargo —Auditoras de calidad, Supervisores de producción, Jefatura, Gerencia, Almacén— y cada una ocupa una sola línea con su nombre y su estado. Tocas el nombre y se abre encima una ventana con todo lo suyo: rol, clave, firma, líneas que firma, permisos y los botones de aprobar, bloquear o eliminar. Cierras con «Listo», con la flecha de atrás o tocando fuera. Cada grupo se abre y se cierra tocando su título, y la app recuerda cómo lo dejaste."],[["adm","aud"],"🖥 <b>Revisión de Moldes</b> se acomoda a la pantalla de la computadora, que es donde se hace: los datos de tres en tres, los hallazgos como una tabla con una línea por hallazgo y el encabezado una sola vez arriba, y las tarjetas repartidas en dos columnas. Se baja mucho menos. En el celular queda igual que siempre."],[["adm","aud"],"✍ <b>La auditora con poder de firma ya puede dar su V°B°.</b> En «Equipo y accesos» siempre estuvo el botón <b>Poder de firmar (V°B°): Sí</b>, pero hasta ahora no servía de nada si la persona no era Jefatura de Calidad. Ya no: a quien le pongas ese «Sí» le aparece en Inicio la tarjeta <b>Firmas pendientes (V°B°)</b>, con los reportes que le toca firmar, el botón para ver el PDF y el de dar el V°B° con su propia firma."]]},
  {v:"cs-v144",f:"11/12/2026",it:[["todos","📅 La fecha se pone al día sola. Si la hoja venía con la de otro día —porque quedó abierta o porque se heredó del reporte anterior—, ahora cambia a la de hoy y te avisa. Al corregir un reporte ya guardado no se toca: ese se queda con su fecha."]]},
  {v:"cs-v143",f:"11/12/2026",it:[["todos","🏷 Los reportes que ya decían «MARCA» ahora dicen <b>JOHN HOLDEN</b>. Se corrige al abrirlos, así que sale bien en la lista, en el Tablero y en el Excel. El PDF que ya está guardado en tu Drive se rehace cuando corriges el reporte o le das el V°B°."]]},
@@ -5938,18 +5939,36 @@ function mldAncho(){
 {const _rm=renderMF;
  renderMF=function(){const x=_rm.apply(this,arguments);mldAncho();return x}}
 
-/* ================= v145: la auditora con poder de firma ya puede dar su V B ================= */
+/* ================= v146: la auditora con poder de firma ya puede dar su V B ================= */
 /* La administradora ya podia poner "Poder de firmar (V B): Si" a cualquier auditora,
    pero la bandeja de firmas solo aparecia si ademas era Jefatura de Calidad, asi que
-   el ajuste no servia de nada. Aqui se quita ese requisito de jefatura: basta con el
-   poder de firma que le dio la administradora. El servidor sigue decidiendo que
-   reportes le toca firmar (audFirmasPend) y si no la autoriza, lo dice en la tarjeta. */
-if(typeof cargarVBAud==="function"){const _cvb=cargarVBAud;
+   el ajuste no servia de nada. Aqui se rehace la carga de la bandeja sin ese requisito:
+   basta con el poder de firma que le dio la administradora.
+   OJO: no se toca S.jef, ni siquiera un instante. Se intento prestarselo mientras
+   corria esta funcion y no sirve: es asincrona, asi que mientras espera al servidor
+   el resto de la app ve ese S.jef prestado y le arma a la auditora el Inicio de
+   Jefatura, sin la lista de procesos.
+   El servidor sigue decidiendo que reportes le toca firmar (audFirmasPend); si no la
+   autoriza, el mensaje sale en la propia tarjeta. */
+if(typeof cargarVBAud==="function"){
   cargarVBAud=async function(){
-    const jefReal=S.jef;
-    /* solo mientras corre esta funcion, para no tocar el resto de la app (Inicio, pestanas, rol) */
-    if(S.firma&&!S.admin&&!S.jef)S.jef=true;
-    try{return await _cvb.apply(this,arguments)}
-    finally{S.jef=jefReal}}}
+    const c=$("vbAudCard");if(!c)return;
+    if(S.admin||!S.token||!S.firma){c.hidden=true;return}
+    c.hidden=false;
+    const fc=$("firmaCard"),host=$("vbFirmaHost");
+    if(fc&&host&&fc.parentElement!==host)host.appendChild(fc);
+    try{cargarFirma()}catch(e){}
+    $("vbAudSub").textContent="Cargando…";
+    try{const r=await call("audFirmasPend",S.token);
+      if(!r||!r.ok){
+        /* el aviso va DESPUES de renderVBAud, que si no lo pisa con "0 sin V°B°"
+           y la auditora creeria que no tiene nada que firmar */
+        VBA=[];renderVBAud();
+        const m=(r&&r.msg)||"Tu usuario todavía no puede dar V°B°. Avisa a la administradora.";
+        $("vbAudSub").textContent=m;
+        $("vbAudList").innerHTML=`<div class="empty">${esc(m)}</div>`;
+        return}
+      VBA=r.rows||[];renderVBAud()}
+    catch(x){$("vbAudSub").textContent="Sin conexión."}}}
 </script>
 </body></html>
