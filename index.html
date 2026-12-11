@@ -3270,7 +3270,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v144";
+const APP_VER="cs-v145";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3280,6 +3280,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v145",f:"11/12/2026",it:[["adm","👥 «Equipo y accesos» cabe ahora en una pantalla. Las personas salen agrupadas por cargo —Auditoras de calidad, Supervisores de producción, Jefatura, Gerencia, Almacén— y cada una ocupa una sola línea con su nombre y su estado. Tocas el nombre y se abre encima una ventana con todo lo suyo: rol, clave, firma, líneas que firma, permisos y los botones de aprobar, bloquear o eliminar. Cierras con «Listo», con la flecha de atrás o tocando fuera. Cada grupo se abre y se cierra tocando su título, y la app recuerda cómo lo dejaste."],[["adm","aud"],"🖥 <b>Revisión de Moldes</b> se acomoda a la pantalla de la computadora, que es donde se hace: los datos de tres en tres, los hallazgos como una tabla con una línea por hallazgo y el encabezado una sola vez arriba, y las tarjetas repartidas en dos columnas. Se baja mucho menos. En el celular queda igual que siempre."],[["adm","aud"],"✍ <b>La auditora con poder de firma ya puede dar su V°B°.</b> En «Equipo y accesos» siempre estuvo el botón <b>Poder de firmar (V°B°): Sí</b>, pero hasta ahora no servía de nada si la persona no era Jefatura de Calidad. Ya no: a quien le pongas ese «Sí» le aparece en Inicio la tarjeta <b>Firmas pendientes (V°B°)</b>, con los reportes que le toca firmar, el botón para ver el PDF y el de dar el V°B° con su propia firma."]]},
  {v:"cs-v144",f:"11/12/2026",it:[["todos","📅 La fecha se pone al día sola. Si la hoja venía con la de otro día —porque quedó abierta o porque se heredó del reporte anterior—, ahora cambia a la de hoy y te avisa. Al corregir un reporte ya guardado no se toca: ese se queda con su fecha."]]},
  {v:"cs-v143",f:"11/12/2026",it:[["todos","🏷 Los reportes que ya decían «MARCA» ahora dicen <b>JOHN HOLDEN</b>. Se corrige al abrirlos, así que sale bien en la lista, en el Tablero y en el Excel. El PDF que ya está guardado en tu Drive se rehace cuando corriges el reporte o le das el V°B°."]]},
  {v:"cs-v142",f:"11/12/2026",it:[["aud","🏷 En Segundas ya no escribas la marca: en cuanto pones algo en la fila, aparece sola <b>JOHN HOLDEN</b>. Si alguna vez es otra, la borras y escribes la que sea, o la eliges de la lista. Así no vuelve a salir impresa la palabra «MARCA» en el reporte."]]},
@@ -5783,5 +5784,172 @@ if(typeof loadForm==="function"){const _lf=loadForm;
      }
    }catch(e){}
    return _rm.apply(this,arguments)}}
+
+/* ================= v145: Equipo agrupado por cargo, cada persona en su ventana ================= */
+const EQ_ORD=["AUDITOR DE CALIDAD","SUPERVISOR DE PRODUCCIÓN","JEFATURA DE CALIDAD","JEFATURA DE PLANTA","GERENCIA DE PRODUCCIÓN","ALMACÉN"];
+const EQ_LAB={"AUDITOR DE CALIDAD":"Auditoras de calidad","SUPERVISOR DE PRODUCCIÓN":"Supervisores de producción","JEFATURA DE CALIDAD":"Jefatura de Calidad","JEFATURA DE PLANTA":"Jefatura de Planta","GERENCIA DE PRODUCCIÓN":"Gerencia de Producción","ALMACÉN":"Almacén"};
+function eqCargo(a){const c=up((a&&a.CARGO)||"");
+  return /ALMAC|INVITAD/.test(c)?"ALMACÉN":/GERENCI/.test(c)&&/PRODUCCI/.test(c)?"GERENCIA DE PRODUCCIÓN":/JEFATUR/.test(c)&&/PLANTA/.test(c)?"JEFATURA DE PLANTA":/JEFATUR/.test(c)?"JEFATURA DE CALIDAD":/SUPERVISOR/.test(c)?"SUPERVISOR DE PRODUCCIÓN":"AUDITOR DE CALIDAD"}
+const EQ_PILL={PENDIENTE:"wait",ACTIVO:"ok",BLOQUEADO:"bad",RECHAZADO:"bad"};
+let EQ_ABIERTO=null;
+const eqCerrados=()=>{try{return new Set(ls.get("eqCerr")||[])}catch(e){return new Set()}};
+const eqGuardarCerrados=S2=>{try{ls.set("eqCerr",[...S2])}catch(e){}};
+
+if(!document.getElementById("eqCss"))document.head.insertAdjacentHTML("beforeend",
+`<style id="eqCss">
+#eqGrupos{display:flex;flex-direction:column;gap:10px}
+.eqg{display:flex;align-items:center;gap:8px;cursor:pointer;padding:10px 12px;border-radius:12px;background:var(--surface);border:1px solid var(--line)}
+.eqg b{flex:1;min-width:0}
+.eqch{display:inline-block;transition:transform .15s;color:var(--muted)}
+.eqg.cerr .eqch{transform:rotate(-90deg)}
+.eqfs{display:flex;flex-direction:column;gap:6px;padding:6px 0 2px 8px}
+.eqfs[hidden]{display:none}
+.eqf{display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:9px 12px;border-radius:11px;border:1px solid var(--line);background:var(--surface);font:inherit;color:inherit;cursor:pointer}
+.eqf b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;font-weight:600}
+.eqf .sub{white-space:nowrap;font-size:11px}
+#eqDlg .okbox{text-align:left;max-width:620px;max-height:88vh;overflow:auto;gap:8px}
+#eqDlg .okbox>.card{margin:0}
+#eqHold{display:none}
+</style>`);
+
+function eqZ(on){const w=document.querySelector("main.wrap");if(w)w.style.zIndex=on?"70":""}
+
+function eqCerrarRaw(){const d=document.getElementById("eqDlg");if(!d)return;
+  const card=d.querySelector(".card[data-eqdni]"),hold=document.getElementById("eqHold");
+  if(card&&hold)hold.appendChild(card);
+  d.remove();EQ_ABIERTO=null;eqZ(false)}
+
+function eqCerrar(){try{if(history.state&&history.state.eqd){history.back();return}}catch(e){}eqCerrarRaw()}
+
+function eqAbrir(dni,noHist){
+  const hold=document.getElementById("eqHold"),L=$("teamList");if(!hold||!L)return;
+  let card=null;hold.querySelectorAll(".card[data-eqdni]").forEach(c=>{if(c.dataset.eqdni===String(dni))card=c});
+  if(!card)return;
+  eqCerrarRaw();
+  const a=(TEAM||[]).find(z=>String(z.DNI)===String(dni))||{};
+  const d=document.createElement("div");d.className="okdlg";d.id="eqDlg";
+  d.setAttribute("role","dialog");d.setAttribute("aria-modal","true");
+  const box=document.createElement("div");box.className="okbox";
+  const hd=document.createElement("div");hd.className="row";hd.style.justifyContent="space-between";
+  hd.innerHTML=`<span class="sub">${esc(EQ_LAB[eqCargo(a)]||"")}</span><button type="button" class="btn ghost sm" data-eqx="1">Cerrar</button>`;
+  box.appendChild(hd);box.appendChild(card);
+  const pie=document.createElement("div");
+  pie.innerHTML=`<button type="button" class="btn block" data-eqx="1">Listo</button>`;
+  box.appendChild(pie);
+  d.appendChild(box);L.appendChild(d);
+  EQ_ABIERTO=String(dni);eqZ(true);
+  if(!noHist){try{history.pushState({eqd:1},"")}catch(e){}}
+  d.addEventListener("click",e=>{if(e.target===d||e.target.closest("[data-eqx]"))eqCerrar()});
+  try{box.scrollTop=0}catch(e){}
+}
+
+addEventListener("popstate",()=>{if(document.getElementById("eqDlg"))eqCerrarRaw()});
+addEventListener("keydown",e=>{if(e.key==="Escape"&&document.getElementById("eqDlg"))eqCerrar()});
+
+function eqCompactar(){
+  const L=$("teamList");if(!L)return;
+  const cards=[...L.children].filter(n=>n.classList&&n.classList.contains("card"));
+  if(!cards.length)return;
+  const reab=EQ_ABIERTO;EQ_ABIERTO=null;eqZ(false);
+  const hold=document.createElement("div");hold.id="eqHold";hold.hidden=true;
+  const G=new Map();
+  cards.forEach(c=>{
+    const b=c.querySelector("[data-delaud]"),dni=b?String(b.dataset.delaud):"";
+    const a=(TEAM||[]).find(z=>String(z.DNI)===dni)||{};
+    const g=eqCargo(a);if(!G.has(g))G.set(g,[]);G.get(g).push({a,dni});
+    c.dataset.eqdni=dni;hold.appendChild(c)});
+  const CE=eqCerrados();
+  const ord=[...G.keys()].sort((x,y)=>{const i=EQ_ORD.indexOf(x),j=EQ_ORD.indexOf(y);return (i<0?9:i)-(j<0?9:j)});
+  let html="";
+  ord.forEach(g=>{
+    const P=G.get(g),np=P.filter(p=>p.a.ESTADO==="PENDIENTE").length,cerr=CE.has(g);
+    html+=`<div><div class="eqg${cerr?" cerr":""}" data-eqgrp="${esc(g)}" role="button" tabindex="0">
+      <span class="eqch">▾</span><b>${esc(EQ_LAB[g]||title(g))}</b>
+      <span class="sub">${P.length}</span>
+      ${np?`<span class="pill wait">${np} por aprobar</span>`:""}</div>
+      <div class="eqfs" data-eqfs="${esc(g)}"${cerr?" hidden":""}>`+
+      P.map(p=>{const st=String(p.a.ESTADO||"");
+        return `<button type="button" class="eqf" data-eqver="${esc(p.dni)}">
+          <b>${esc(title(p.a.NOMBRE||""))}</b>
+          <span class="sub">${fmt(p.a.REPORTES||0)} rep.</span>
+          <span class="pill ${EQ_PILL[st]||"wait"}">${esc(title(st))}</span></button>`}).join("")+
+      `</div></div>`});
+  const wrap=document.createElement("div");wrap.id="eqGrupos";wrap.innerHTML=html;
+  L.innerHTML="";L.appendChild(wrap);L.appendChild(hold);
+  if(reab)eqAbrir(reab,true);
+}
+
+$("teamList").addEventListener("click",e=>{
+  const v=e.target.closest("[data-eqver]");if(v){eqAbrir(v.dataset.eqver);return}
+  const g=e.target.closest("[data-eqgrp]");if(g){
+    const k=g.dataset.eqgrp,CE=eqCerrados(),cerr=!CE.has(k);
+    if(cerr)CE.add(k);else CE.delete(k);eqGuardarCerrados(CE);
+    g.classList.toggle("cerr",cerr);
+    const fs=$("teamList").querySelector(`[data-eqfs="${CSS.escape(k)}"]`);if(fs)fs.hidden=cerr}
+},true);
+
+$("teamList").addEventListener("keydown",e=>{
+  if(e.key!=="Enter"&&e.key!==" ")return;
+  const g=e.target.closest&&e.target.closest("[data-eqgrp]");if(!g)return;
+  e.preventDefault();g.click()});
+
+if(typeof renderTeam==="function"){const _rt=renderTeam;
+  renderTeam=function(){const x=_rt.apply(this,arguments);try{eqCompactar()}catch(e){}return x}}
+if(typeof go==="function"){const _gEq=go;
+  go=function(){try{if(document.getElementById("eqDlg"))eqCerrarRaw()}catch(e){}return _gEq.apply(this,arguments)}}
+/* ================= v145: Revisión de Moldes se acomoda a la pantalla de la PC ================= */
+/* La revisión de moldes se hace sentada en una PC, no en el celular de planta. En pantalla ancha
+   el formulario se estiraba en una sola columna: campos de un palmo de largo y mucho rodar hacia
+   abajo. Aquí se acomoda a partir de 1000 px: las tarjetas de datos van de dos en dos, los campos
+   de tres en tres y los hallazgos se ven como una tabla de verdad, una línea por hallazgo.
+   Solo afecta a Moldes y solo en pantalla ancha: en el celular todo queda igual. */
+document.head.insertAdjacentHTML("beforeend",`<style>
+@media (min-width:1000px){
+  #mfBody[data-mod="moldes"]{display:grid!important;grid-template-columns:1fr 1fr;gap:12px;align-items:start;grid-auto-flow:row dense}
+  #mfBody[data-mod="moldes"]>.ancha{grid-column:1/-1}
+  /* los datos, de tres en tres */
+  #mfBody[data-mod="moldes"]>.card>.grid2{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #mfBody[data-mod="moldes"]>.card>.grid2>.fld.full{grid-column:1/-1}
+  /* los hallazgos: una línea por hallazgo, como en la PC del SIG */
+  #mfBody[data-mod="moldes"] .mrow{flex-direction:row;align-items:flex-end;gap:10px}
+  #mfBody[data-mod="moldes"] .mrow>.num{align-self:center;min-width:22px;text-align:right}
+  #mfBody[data-mod="moldes"] .mrow>.grid2{flex:1 1 auto;grid-template-columns:minmax(0,1.1fr) minmax(0,.5fr) minmax(0,2.2fr)}
+  /* el encabezado de la tabla, una sola vez arriba */
+  #mfBody[data-mod="moldes"] .mrow ~ .mrow .fld>span{display:none}
+}
+</style>`);
+/* qué tarjetas ocupan todo el ancho: las que no son de datos sueltos */
+function mldAncho(){
+  try{
+    const b=$("mfBody");if(!b)return;
+    const mod=(S.mf&&S.mf.mod)||"";
+    if(b.dataset.mod!==mod)b.dataset.mod=mod;
+    if(mod!=="moldes")return;
+    b.querySelectorAll(":scope > .card").forEach(c=>{
+      const ancha=c.classList.contains("mld")        /* el cronómetro */
+        ||!!c.querySelector("[data-tk]")             /* los hallazgos */
+        ||!!c.querySelector("canvas")                /* las firmas */
+        ||!!c.querySelector(".phw,#addph,[id^=ph]")  /* las fotos */
+        ;                                            /* el resultado va a media columna: es corto */
+      c.classList.toggle("ancha",ancha)});
+    /* la nota de arriba, si la hay, también */
+    const n=b.querySelector(":scope > .note");if(n)n.classList.add("ancha");
+  }catch(e){}}
+{const _rm=renderMF;
+ renderMF=function(){const x=_rm.apply(this,arguments);mldAncho();return x}}
+
+/* ================= v145: la auditora con poder de firma ya puede dar su V B ================= */
+/* La administradora ya podia poner "Poder de firmar (V B): Si" a cualquier auditora,
+   pero la bandeja de firmas solo aparecia si ademas era Jefatura de Calidad, asi que
+   el ajuste no servia de nada. Aqui se quita ese requisito de jefatura: basta con el
+   poder de firma que le dio la administradora. El servidor sigue decidiendo que
+   reportes le toca firmar (audFirmasPend) y si no la autoriza, lo dice en la tarjeta. */
+if(typeof cargarVBAud==="function"){const _cvb=cargarVBAud;
+  cargarVBAud=async function(){
+    const jefReal=S.jef;
+    /* solo mientras corre esta funcion, para no tocar el resto de la app (Inicio, pestanas, rol) */
+    if(S.firma&&!S.admin&&!S.jef)S.jef=true;
+    try{return await _cvb.apply(this,arguments)}
+    finally{S.jef=jefReal}}}
 </script>
 </body></html>
