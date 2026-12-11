@@ -3270,7 +3270,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v143";
+const APP_VER="cs-v144";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3280,6 +3280,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v144",f:"11/12/2026",it:[["todos","📅 La fecha se pone al día sola. Si la hoja venía con la de otro día —porque quedó abierta o porque se heredó del reporte anterior—, ahora cambia a la de hoy y te avisa. Al corregir un reporte ya guardado no se toca: ese se queda con su fecha."]]},
  {v:"cs-v143",f:"11/12/2026",it:[["todos","🏷 Los reportes que ya decían «MARCA» ahora dicen <b>JOHN HOLDEN</b>. Se corrige al abrirlos, así que sale bien en la lista, en el Tablero y en el Excel. El PDF que ya está guardado en tu Drive se rehace cuando corriges el reporte o le das el V°B°."]]},
  {v:"cs-v142",f:"11/12/2026",it:[["aud","🏷 En Segundas ya no escribas la marca: en cuanto pones algo en la fila, aparece sola <b>JOHN HOLDEN</b>. Si alguna vez es otra, la borras y escribes la que sea, o la eliges de la lista. Así no vuelve a salir impresa la palabra «MARCA» en el reporte."]]},
  {v:"cs-v141",f:"11/12/2026",it:[["todos","⚡ Dar V°B° y ver el PDF, más rápido. Lo que hacía esperar no era tu celular: era que la app iba y volvía al servidor cuatro veces por cada V°B°, y cada viaje cuesta entre 1 y 3 segundos. Ahora son dos: tu firma se pide una sola vez mientras trabajas, y al terminar ya no se vuelve a cargar la lista entera. Si abres dos veces el mismo PDF, el segundo sale al instante."],["adm","📄 Ver PDF te lo abre directo desde tu Drive, sin esperar a que la app lo arme y lo traiga."]]},
@@ -5739,5 +5740,48 @@ const MARCA_FN=new Set(["adminReportes","misReportes","verModulo","invReportes",
 /* y al armar el PDF, por si el reporte llegó por otro camino */
 if(typeof pdfDe==="function"){const _pd=pdfDe;
   pdfDe=function(r,im){try{marcaFix(r)}catch(e){}return _pd.apply(this,arguments)}}
+/* ================= v144: la fecha se pone al día sola ================= */
+/* Se subían reportes con la fecha de días anteriores. Venía por tres caminos:
+   al guardar un reporte, la hoja siguiente heredaba su fecha (el «keep»); una hoja
+   empezada ayer y seguida hoy conservaba la de ayer; y las hojas del libro quedan
+   abiertas varios días. Los tres pasan por loadForm o renderMF, así que se corrige ahí:
+   si la fecha es de un día anterior, se pone la de hoy y se avisa.
+   No se toca al corregir un reporte ya guardado: ese es de su día. Tampoco una fecha
+   puesta por delante a propósito. */
+function fechaAlDia(o,k){
+  try{if(!o)return null;
+    const v=String(o[k]||"").trim(),h=today();
+    if(!v){o[k]=h;return null}
+    if(v<h){o[k]=h;return v}
+    return null}
+  catch(e){return null}}
+let FECHA_AVISO=0;
+function fechaAviso(vieja){
+  try{const ahora=Date.now();
+    if(ahora-FECHA_AVISO<5000)return;
+    FECHA_AVISO=ahora;
+    let d=vieja;try{d=dmy(vieja)||vieja}catch(e){}
+    toast("📅 La hoja tenía la fecha del "+d+". Se puso la de hoy.")}
+  catch(e){}}
+/* auditoría final: se corrige antes de dibujar, para que el campo salga ya con la de hoy */
+if(typeof loadForm==="function"){const _lf=loadForm;
+  loadForm=function(f){
+    try{if(f&&!S.editing){const v=fechaAlDia(f,"fecha");if(v)setTimeout(()=>fechaAviso(v),500)}}catch(e){}
+    return _lf.apply(this,arguments)}}
+/* los demás formatos: cubre el borrador guardado, el libro y la hoja heredada */
+{const _rm=renderMF;
+ renderMF=function(){
+   try{const f=S.mf;
+     if(f&&f.c&&!S.mfEdit){
+       const v=fechaAlDia(f.c,"fecha");
+       if(v){
+         /* si la hoja lleva hora (Proceso), la de ayer tampoco vale */
+         if(f.c.hora)f.c.hora=new Date().toTimeString().slice(0,5);
+         try{saveMF()}catch(e){}
+         setTimeout(()=>fechaAviso(v),500);
+       }
+     }
+   }catch(e){}
+   return _rm.apply(this,arguments)}}
 </script>
 </body></html>
