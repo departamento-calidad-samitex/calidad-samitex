@@ -3319,7 +3319,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v159";
+const APP_VER="cs-v160";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3329,6 +3329,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v160",f:"14/12/2026",it:[["aud","✂ En Auditoría de Corte y Revisión de Moldes ahora se llena todo lo que se pueda saber. Faltaba el requerimiento, que el plan sí traía. Y lo que el plan no tiene (prenda y color) se busca en el programa de costura por la OF del plan. Lo que tú ya escribiste no se toca, y la ficha verde te dice qué vino de cada sitio. El responsable del molde, el entalle, la composición, las tallas y el proveedor no están en ninguno de los dos: esos van a mano."]]},
  {v:"cs-v159",f:"14/12/2026",it:[["aud","📖 Ahora puedes tener varias hojas abiertas a la vez en todas las auditorías, no solo en Proceso, Corte y Segundas: también en Telas, Avíos, Primera Muestra y Revisión de Moldes. Tocas «＋ Nueva hoja» y deslizas de lado para pasar de una a otra. La hoja nueva ya trae el cliente (y el proveedor, o el responsable) de la anterior. Si tenías un borrador a medias en alguno de esos formatos, se convierte en tu primera hoja: no se pierde nada."]]},
  {v:"cs-v158",f:"14/12/2026",it:[["adm","🗂 El programa de costura y el plan de corte ya no están en Inicio: tienen su propia pestaña «Programas», la última de la lista. Y el cronograma que no entraba ya entra: el tope que lo frenaba estaba puesto demasiado bajo, y además el plan ocupa ahora casi la mitad (las fechas y el semáforo solo se miran, no llenan ningún campo, así que no se guardan)."],["todos","🖥 En la computadora la app usa toda la pantalla, no una columna estrecha en el medio."]]},
  {v:"cs-v157",f:"14/12/2026",it:[["adm","✂ Al subir el plan de corte ahora siempre te dice en qué quedó. Antes el mensaje podía borrarse solo al redibujarse la tarjeta y parecía que no había pasado nada. Ahora el aviso se queda, y si algo falla se abre una ventana con el motivo. Además el plan queda guardado en el equipo donde lo subes, así que ahí funciona aunque el servidor no lo devuelva; la tarjeta avisa cuando es «solo en este equipo»."]]},
@@ -6252,7 +6253,9 @@ const PLC_LAB={of:"OF",req:"Pedido",corte:"N° de corte",art:"Artículo",cli:"Cl
   fReal:"Inicio de corte",fCos:"Inicio de costura prog.",sem:"Semáforo vs costura"};
 /* v156: solo estos se escriben en el formato; el resto se ve en la ficha, como información.
    La cantidad busca primero su propio campo y, si no está, el lote auditado. */
-const PLC_FORM={cli:["cli"],of:["of"],art:["art"],desc:["desc"],color:["color"],prenda:["prenda"],
+/* v160: faltaba el requerimiento. En Revisión de Moldes es el dato de cabecera, y el plan
+   lo trae («Pedido»), pero no estaba en esta lista, asi que se veia en la ficha y no se escribia. */
+const PLC_FORM={req:["req"],cli:["cli"],of:["of"],art:["art"],desc:["desc"],color:["color"],prenda:["prenda"],
   tp:["tp"],ent:["ent"],comp:["comp"],tallas:["tallas"],prov:["prov"],resp:["resp"],cant:["cant","lote"]};
 const plcK=v=>prgN(v);
 /* lee el Excel. Devuelve también las cabeceras que encontró, para poder diagnosticar. */
@@ -6605,5 +6608,32 @@ libReady.then(async()=>{let all=[];try{all=await idbAll()}catch(e){all=[]}
   if(S.mf&&LIB_NUEVOS.includes(S.mf.mod)&&S.mf._tmp&&!S.mfEdit){
     libSet(S.mf.mod);S.mf=libActual();if(!$("v-mod").hidden)renderMF()}
 }).catch(e=>{});
+
+/* ================= v160: que se complete todo lo que se pueda
+   El plan de corte no trae prenda ni color, pero sí trae la OF; y el programa de costura,
+   buscando por esa OF, sí los trae. Así que lo que el plan no pueda llenar, se intenta con
+   el programa de costura. Solo rellena lo que esté vacío: nunca pisa lo que escribió la
+   auditora ni lo que ya puso el plan. */
+const PLC_DELPRG={p:["prenda","tp"],co:["color"],c:["cli"],a:["art"],m:["modelo"],pe:["req"],l:["lin"]};
+function plcDesdePrograma(x){if(!x||!x.of||!S.mf||typeof progBuscar!=="function")return [];
+  const y=progBuscar(x.of);if(!y)return [];
+  const F=S.mf,puestos=[];
+  for(const k in PLC_DELPRG){let v=String(y[k]==null?"":Array.isArray(y[k])?y[k].join(", "):y[k]).trim();
+    if(!v)continue;
+    if(k==="c"&&v.toUpperCase()==="MARCA"&&typeof MARCA_DEF!=="undefined")v=MARCA_DEF;
+    for(const d of PLC_DELPRG[k]){const inp=document.querySelector(`#mfBody [data-c="${d}"]`);
+      if(!inp||inp.readOnly)continue;
+      if(String(F.c[d]||"").trim())break;/* ya tiene algo: no se toca */
+      F.c[d]=v;inp.value=v;inp.dispatchEvent(new Event("input",{bubbles:true}));puestos.push(d);break}}
+  return puestos}
+{const _pa=plcAplicar;plcAplicar=function(el,campo){const r=_pa.apply(this,arguments);
+  try{if(el&&S.mf){const x=plcBuscar(el.value,campo);
+    if(x){const p=plcDesdePrograma(x);
+      if(p.length){const box=el.closest("label")&&el.closest("label").parentElement
+        &&el.closest("label").parentElement.querySelector(":scope > .plcInfo");
+        if(box)box.insertAdjacentHTML("beforeend",
+          `<div style="margin-top:4px;opacity:.85">📋 Del programa de costura: ${esc(p.map(k=>PRG_LAB[k]||PLC_LAB[k]||k).join(", "))}</div>`)}}}}
+  catch(e){}
+  return r}}
 </script>
 </body></html>
