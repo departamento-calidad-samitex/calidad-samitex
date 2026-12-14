@@ -3319,7 +3319,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v158";
+const APP_VER="cs-v159";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3329,6 +3329,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v159",f:"14/12/2026",it:[["aud","📖 Ahora puedes tener varias hojas abiertas a la vez en todas las auditorías, no solo en Proceso, Corte y Segundas: también en Telas, Avíos, Primera Muestra y Revisión de Moldes. Tocas «＋ Nueva hoja» y deslizas de lado para pasar de una a otra. La hoja nueva ya trae el cliente (y el proveedor, o el responsable) de la anterior. Si tenías un borrador a medias en alguno de esos formatos, se convierte en tu primera hoja: no se pierde nada."]]},
  {v:"cs-v158",f:"14/12/2026",it:[["adm","🗂 El programa de costura y el plan de corte ya no están en Inicio: tienen su propia pestaña «Programas», la última de la lista. Y el cronograma que no entraba ya entra: el tope que lo frenaba estaba puesto demasiado bajo, y además el plan ocupa ahora casi la mitad (las fechas y el semáforo solo se miran, no llenan ningún campo, así que no se guardan)."],["todos","🖥 En la computadora la app usa toda la pantalla, no una columna estrecha en el medio."]]},
  {v:"cs-v157",f:"14/12/2026",it:[["adm","✂ Al subir el plan de corte ahora siempre te dice en qué quedó. Antes el mensaje podía borrarse solo al redibujarse la tarjeta y parecía que no había pasado nada. Ahora el aviso se queda, y si algo falla se abre una ventana con el motivo. Además el plan queda guardado en el equipo donde lo subes, así que ahí funciona aunque el servidor no lo devuelva; la tarjeta avisa cuando es «solo en este equipo»."]]},
  {v:"cs-v156",f:"14/12/2026",it:[["adm","✂ El plan de corte se sube en Excel o en PDF. El cronograma de corte sale del sistema en PDF, así que el botón ahora acepta los dos. Lee la tabla tal cual viene, con los nombres de columna que traiga el archivo: el de noviembre y el de diciembre no tienen las mismas columnas y los dos entran."],["aud","✂ En Auditoría de Corte y Revisión de Moldes, escribe la OF, el pedido o el artículo y sale la ficha del corte: cliente, cantidad, material, estatus del corte y sus fechas. El cliente, el artículo, el material y la cantidad se llenan solos; lo demás es para que lo veas."]]},
@@ -6553,5 +6554,56 @@ function plcAdelgaza(d){if(!d||!d.filas)return d;
 /* y después de subir, comprobar que el programa de costura sigue entero */
 function plcProgOk(antes){const n=PROG&&PROG.of?Object.keys(PROG.of).length:0;
   return !(antes>0&&n===0)}
+
+/* ================= v159: el libro de hojas en todas las auditorías
+   Hasta ahora solo Proceso, Corte y Segundas dejaban tener varias hojas abiertas a la vez.
+   Karina lo pidió para todas. Se añaden Telas, Avíos, Primera Muestra y Moldes usando la
+   misma maquinaria; lo único propio de cada una es por qué campo se nombra cada hoja y qué
+   datos hereda la hoja nueva. */
+const LIB_NUEVOS=["telas","avios","muestra","moldes"];
+LIB_NUEVOS.forEach(m=>{if(!LIBS[m]){LIBS[m]={mod:m,ok:false,ids:[],h:{},act:null,err:""};LIBMODS.push(m)}});
+/* el nombre de la pestaña de cada hoja */
+const LIB_NOM={telas:[["ing","Ingreso "],["gr","G/R "],["oc","O/C "],["art",""]],
+  avios:[["ing","Ingreso "],["gr","G/R "],["oc","O/C "],["uso",""]],
+  muestra:[["oc","O/C "],["art",""],["desc",""]],
+  moldes:[["req",""],["art",""],["prenda",""]]};
+{const _ln=libNom;libNom=function(h){const c=(h&&h.c)||{};
+  if(h&&LIB_NOM[h.mod]){const p=[];
+    for(const par of LIB_NOM[h.mod]){const v=String(c[par[0]]||"").trim();
+      if(v){p.push(par[1]+v);if(p.length===2)break}/* tal como lo escribió: los códigos no se ponen en minúsculas */}
+    return p.join(" · ")||"Hoja nueva"}
+  return _ln.apply(this,arguments)}}
+/* lo que la hoja nueva copia de la anterior, para no reescribirlo cada vez */
+const LIB_HER={telas:["cli","prov"],avios:["cli","prov"],muestra:["cli"],moldes:["cli","resp"]};
+{const _lnu=libNueva;libNueva=function(base){const b=_lnu.apply(this,arguments);
+  try{if(base&&base.c&&b&&LIB_HER[b.mod]){let n=0;
+    LIB_HER[b.mod].forEach(k=>{if(base.c[k]&&!b.c[k]){b.c[k]=base.c[k];n++}});
+    if(n)libPut(b)}}catch(e){}
+  return b}}
+/* libKey solo sabe mirar OF y artículo, así que en estos formatos avisaría de hojas
+   repetidas que no lo son. Se quita ese aviso en vez de dar una alarma falsa. */
+{const _lb=libBarRender;libBarRender=function(){const r=_lb.apply(this,arguments);
+  try{if(S.mf&&LIB_NUEVOS.includes(S.mf.mod))
+    $("libBar").querySelectorAll(".note.err").forEach(x=>{if(/ya está abierta/.test(x.textContent))x.remove()})}catch(e){}
+  return r}}
+/* arrancar el libro de los formatos nuevos: lo que ya hubiera guardado en el celular
+   (incluido el borrador suelto de antes) pasa a ser la primera hoja */
+libReady.then(async()=>{let all=[];try{all=await idbAll()}catch(e){all=[]}
+  const sv=LIB;
+  for(const m of LIB_NUEVOS){const L=LIBS[m];
+    all.forEach(o=>{if(o&&o.id&&o.mod===m)L.h[o.id]=o});
+    const ix=ls.get("libro_"+m,{ids:[],act:null})||{ids:[]};
+    (ix.ids||[]).forEach(id=>{if(!L.h[id]){const o=ls.get("mfp_"+id,null);if(o)L.h[id]=o}});
+    L.ids=(ix.ids||[]).filter(id=>L.h[id]);
+    Object.keys(L.h).forEach(id=>{if(!L.ids.includes(id))L.ids.push(id)});
+    const old=ls.get("mf_"+m,null);
+    if(old&&old.id&&!L.h[old.id]){old.mod=m;L.h[old.id]=old;L.ids.push(old.id)}
+    L.act=L.h[ix.act]?ix.act:(L.ids[0]||null);L.ok=true;LIB=L;
+    if(old&&L.h[old.id]){try{await libPut(old)}catch(e){}}
+    ls.set("mf_"+m,null);libIdx()}
+  LIB=sv&&sv.mod?sv:LIBS.proceso;
+  if(S.mf&&LIB_NUEVOS.includes(S.mf.mod)&&S.mf._tmp&&!S.mfEdit){
+    libSet(S.mf.mod);S.mf=libActual();if(!$("v-mod").hidden)renderMF()}
+}).catch(e=>{});
 </script>
 </body></html>
