@@ -3322,7 +3322,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v163";
+const APP_VER="cs-v164";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3332,6 +3332,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v164",f:"14/12/2026",it:[["adm","✍ <b>Tú decides quién da cada V°B°.</b> En Reportes, debajo de cada reporte que aún no tiene visto bueno, sale <b>«Asignar V°B° a…»</b>: eliges a una auditora de las que tienen poder de firmar y ese reporte le aparece a ella en su Inicio, en <b>Firmas pendientes</b>. Antes, a quien tuviera el poder de firmar le salían todos los reportes de todas, de los últimos cuatro meses. Ahora solo ve lo que tú le marcaste. Puedes quitárselo con «Quitar V°B° asignado». La Jefatura de Calidad sigue viendo todo, como siempre."],["aud","✍ Si la administradora te asigna un reporte para el V°B°, te aparece en tu Inicio, en <b>Firmas pendientes</b>. Solo eso: los reportes que no te asignó no te salen."]]},
  {v:"cs-v163",f:"14/12/2026",it:[["aud","✂ En Auditoría de Corte ya se llena sola también la «Cant. de corte», no solo el «Lote auditado»: sale de la «Cantidad por OF» del cronograma. Si cambias de OF, las dos se ponen al día y te avisa de lo que decían antes. El plan de muestreo se recalcula solo."]]},
  {v:"cs-v162",f:"14/12/2026",it:[["aud","✂ El «Nombre del material» del cronograma ahora se escribe también en la prenda: en Auditoría de Corte va al «Tipo de prenda» (la descripción sigue en su campo) y en Revisión de Moldes al campo «Prenda». Si ya habías escrito la prenda a mano, no se toca."]]},
  {v:"cs-v161",f:"14/12/2026",it:[["aud","✂ Si la prenda no se llena sola, ahora la app te dice por qué: o esa OF no está en el programa de costura, o está pero sin la prenda (y te enseña qué sí trae de esa OF). Además, al subir el programa de costura ya vale que la columna se llame «TIPO DE PRENDA» o «COLOR DE TELA»: antes solo valía el nombre exacto. Si te pasaba eso, vuelve a subir el programa de costura y se arregla."]]},
@@ -6704,5 +6705,51 @@ function plcCantCorte(x){if(!x||!S.mf)return null;
           `<div style="margin-top:4px">✏ Cant. de corte decía «${esc(cam[0])}» y ahora dice «${esc(cam[1])}»</div>`)}}}}
   catch(e){}
   return r}}
+
+/* ================= v164: la administradora asigna quién da el V°B° ================= */
+/* Antes, a la auditora con poder de firma le aparecían TODOS los reportes sin V°B° de
+   los últimos 4 meses, fueran de quien fueran. Ahora solo le aparecen los que la
+   administradora principal le asigna, uno por uno, desde Reportes. El servidor hace
+   lo mismo por su cuenta (adminAsignarVB, audFirmasPend y audVB), así que esto es
+   solo el botón: aunque alguien se saltara la app, no podría firmar lo que no le toca. */
+const vbFirmantes=()=>TEAM.filter(a=>a.ESTADO==="ACTIVO"&&String(a["PUEDE FIRMAR"]||"").toUpperCase().startsWith("S"));
+const vbNombreDe=dni=>{const a=TEAM.find(x=>String(x.DNI)===String(dni));return a?title(a.NOMBRE):"DNI "+dni};
+if(typeof autPill==="function"){const _ap=autPill;
+  autPill=function(r){
+    const base=_ap.apply(this,arguments);
+    if(!r||!r.vbaut||r.vb)return base;
+    return base+`<span class="pill wait">${S.admin?"V°B° asignado a "+esc(vbNombreDe(r.vbaut.dni)):"Te toca dar el V°B°"}</span> `}}
+if(typeof autCtl==="function"){const _ac=autCtl;
+  autCtl=function(r){
+    const base=_ac.apply(this,arguments);
+    if(!r||r.vb)return base;                       /* si ya tiene V°B° no hay nada que asignar */
+    return base+(r.vbaut
+      ?`<button type="button" class="btn ghost sm" data-vbq="${esc(r.id)}">Quitar V°B° asignado</button>`
+      :`<button type="button" class="btn ghost sm" data-vba="${esc(r.id)}">Asignar V°B° a…</button>`)}}
+async function abrirVbAsig(b){
+  const id=b.dataset.vba,art=b.closest("article");
+  if(!art||art.querySelector(".vbsel"))return;
+  if(!TEAM.length){try{TEAM=await admin("adminAuditores")}catch(x){return}}
+  const A=vbFirmantes().sort((a,c)=>String(a.NOMBRE).localeCompare(String(c.NOMBRE)));
+  if(!A.length){toast("Ninguna auditora tiene poder de firmar. Pónselo en Equipo y accesos.");return}
+  const r=HIS.find(x=>x.id===id)||{};
+  art.insertAdjacentHTML("beforeend",`<div class="vbsel" style="display:flex;flex-direction:column;gap:6px;margin-top:6px"><span class="sub">¿Quién le da el V°B° a este reporte?</span><select aria-label="Auditora que dará el V°B°"><option value="">Elige a la auditora…</option>${A.map(a=>`<option value="${esc(a.DNI)}">${esc(title(a.NOMBRE))}${String(a.DNI)===String(r.dni)?" (lo hizo ella)":""}</option>`).join("")}</select><div class="row"><button type="button" class="btn sm" data-vbok="${esc(id)}">Asignar</button><button type="button" class="btn ghost sm" data-vbno="1">Cerrar</button></div></div>`)}
+$("hiList").addEventListener("click",async e=>{const q=k=>e.target.closest(`[data-${k}]`);
+  if(q("vba")){abrirVbAsig(q("vba"));return}
+  if(q("vbno")){const s=q("vbno").closest(".vbsel");if(s)s.remove();return}
+  if(q("vbok")){const b=q("vbok"),id=b.dataset.vbok,sel=b.closest(".vbsel").querySelector("select");
+    if(!sel.value){toast("Elige a la auditora.");return}
+    b.disabled=true;
+    try{const r=await admin("adminAsignarVB",id,sel.value);
+      if(r&&r.ok){const h=HIS.find(x=>x.id===id);if(h)h.vbaut=r.vbaut;renderHist();
+        toast("V°B° asignado a "+title((r.vbaut&&r.vbaut.nombre)||vbNombreDe(sel.value)))}
+      else{toast((r&&r.msg)||"No se pudo asignar.");b.disabled=false}}
+    catch(x){toast("Sin conexión: no se asignó.");b.disabled=false}
+    return}
+  if(q("vbq")){const b=q("vbq"),id=b.dataset.vbq;b.disabled=true;
+    try{const r=await admin("adminAsignarVB",id,"");
+      if(r&&r.ok){const h=HIS.find(x=>x.id===id);if(h)h.vbaut=null;renderHist();toast("Asignación quitada")}
+      else{toast((r&&r.msg)||"No se pudo quitar.");b.disabled=false}}
+    catch(x){toast("Sin conexión: no se quitó.");b.disabled=false}}});
 </script>
 </body></html>
