@@ -2522,7 +2522,9 @@ function xlsxCargar(){return window.XLSX?Promise.resolve():new Promise((ok,no)=>
 const PRG_COL={of:["OF"],a:["ARTICULO"],co:["COLOR"],c:["CLIENTE"],m:["MODELO"],l:["LINEA"],p:["PRENDA","RUBRO"],pe:["PEDIDO","NROPEDIDO"],ca:["CANT","CANTPEDIDO"],pl:["PLANTA","TALLER"],e:["ESTATUS"]};
 function progParse(wb){const of={},sin={};let hojas=[];
   for(const nom of wb.SheetNames){const R=XLSX.utils.sheet_to_json(wb.Sheets[nom],{header:1,raw:true,defval:null});let h=-1,M={};
-    for(let i=0;i<Math.min(15,R.length);i++){const N=(R[i]||[]).map(prgN);if(N.includes("OF")&&(N.includes("ARTICULO")||N.includes("COLOR"))){h=i;for(const k in PRG_COL){const j=N.findIndex(x=>PRG_COL[k].includes(x));if(j>=0)M[k]=j}break}}
+    for(let i=0;i<Math.min(15,R.length);i++){const N=(R[i]||[]).map(prgN);if(N.includes("OF")&&(N.includes("ARTICULO")||N.includes("COLOR"))){h=i;for(const k in PRG_COL){const j=N.findIndex(x=>PRG_COL[k].includes(x));if(j>=0)M[k]=j}
+      /* v161: si la columna no se llama exactamente asi, vale que la contenga: TIPO DE PRENDA. La OF no, que "OF" esta dentro de muchas palabras */
+      for(const k in PRG_COL){if(M[k]!=null||k==="of")continue;const usadas=Object.values(M);const j=N.findIndex(function(x,i){return x&&usadas.indexOf(i)<0&&PRG_COL[k].some(function(c){return String(x).includes(c)})});if(j>=0)M[k]=j}break}}
     if(h<0)continue;const esSin=/SINERCORP/i.test(nom);let n=0;
     for(let i=h+1;i<R.length;i++){const r=R[i]||[],k=prgKey(r[M.of]);if(!k||k==="0")continue;n++;const g=c=>M[c]==null||r[M[c]]==null?"":String(r[M[c]]).trim();
       const x={f:String(r[M.of]).trim(),c:g("c"),a:g("a"),co:g("co"),m:g("m"),p:g("p"),pe:g("pe"),ca:g("ca"),e:g("e")};
@@ -3319,7 +3321,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v160";
+const APP_VER="cs-v161";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3329,6 +3331,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v161",f:"14/12/2026",it:[["aud","✂ Si la prenda no se llena sola, ahora la app te dice por qué: o esa OF no está en el programa de costura, o está pero sin la prenda (y te enseña qué sí trae de esa OF). Además, al subir el programa de costura ya vale que la columna se llame «TIPO DE PRENDA» o «COLOR DE TELA»: antes solo valía el nombre exacto. Si te pasaba eso, vuelve a subir el programa de costura y se arregla."]]},
  {v:"cs-v160",f:"14/12/2026",it:[["aud","✂ En Auditoría de Corte y Revisión de Moldes ahora se llena todo lo que se pueda saber. Faltaba el requerimiento, que el plan sí traía. Y lo que el plan no tiene (prenda y color) se busca en el programa de costura por la OF del plan. Lo que tú ya escribiste no se toca, y la ficha verde te dice qué vino de cada sitio. El responsable del molde, el entalle, la composición, las tallas y el proveedor no están en ninguno de los dos: esos van a mano."]]},
  {v:"cs-v159",f:"14/12/2026",it:[["aud","📖 Ahora puedes tener varias hojas abiertas a la vez en todas las auditorías, no solo en Proceso, Corte y Segundas: también en Telas, Avíos, Primera Muestra y Revisión de Moldes. Tocas «＋ Nueva hoja» y deslizas de lado para pasar de una a otra. La hoja nueva ya trae el cliente (y el proveedor, o el responsable) de la anterior. Si tenías un borrador a medias en alguno de esos formatos, se convierte en tu primera hoja: no se pierde nada."]]},
  {v:"cs-v158",f:"14/12/2026",it:[["adm","🗂 El programa de costura y el plan de corte ya no están en Inicio: tienen su propia pestaña «Programas», la última de la lista. Y el cronograma que no entraba ya entra: el tope que lo frenaba estaba puesto demasiado bajo, y además el plan ocupa ahora casi la mitad (las fechas y el semáforo solo se miran, no llenan ningún campo, así que no se guardan)."],["todos","🖥 En la computadora la app usa toda la pantalla, no una columna estrecha en el medio."]]},
@@ -6633,6 +6636,28 @@ function plcDesdePrograma(x){if(!x||!x.of||!S.mf||typeof progBuscar!=="function"
         &&el.closest("label").parentElement.querySelector(":scope > .plcInfo");
         if(box)box.insertAdjacentHTML("beforeend",
           `<div style="margin-top:4px;opacity:.85">📋 Del programa de costura: ${esc(p.map(k=>PRG_LAB[k]||PLC_LAB[k]||k).join(", "))}</div>`)}}}}
+  catch(e){}
+  return r}}
+
+/* ================= v161: decir por qué falta la prenda
+   La prenda no está en el cronograma de corte: sale del programa de costura, buscando por
+   la OF que trae el plan. Si no aparece puede ser por dos motivos muy distintos, y callarse
+   no ayuda a nadie: o esa OF no está en el programa, o está pero sin la prenda. */
+const PRG_NOM={c:"Cliente",a:"Artículo",co:"Color",m:"Modelo",p:"Prenda",pe:"Pedido",ca:"Cantidad",e:"Estatus",l:"Línea"};
+function plcPorQueFalta(x){try{
+  if(!x||!x.of||!S.mf)return "";
+  const inp=document.querySelector('#mfBody [data-c="prenda"]')||document.querySelector('#mfBody [data-c="tp"]');
+  if(!inp||String(inp.value||"").trim())return "";/* ya está puesta: nada que explicar */
+  if(typeof progBuscar!=="function")return "";
+  const y=progBuscar(x.of);
+  if(!y)return `⚠ La prenda sale del programa de costura, y la OF ${esc(x.of)} no está ahí. Si es una OF nueva, vuelve a subir el programa de costura.`;
+  const tiene=Object.keys(PRG_NOM).filter(k=>{const v=y[k];return Array.isArray(v)?v.length:String(v==null?"":v).trim()}).map(k=>PRG_NOM[k]);
+  return `⚠ El programa de costura tiene la OF ${esc(x.of)} pero sin la prenda. De esa OF trae: ${esc(tiene.join(", ")||"nada")}.`}
+  catch(e){return ""}}
+{const _pa2=plcAplicar;plcAplicar=function(el,campo){const r=_pa2.apply(this,arguments);
+  try{if(el&&S.mf){const x=plcBuscar(el.value,campo),m=plcPorQueFalta(x);
+    if(m){const lb=el.closest("label"),box=lb&&lb.parentElement&&lb.parentElement.querySelector(":scope > .plcInfo");
+      if(box&&!/⚠/.test(box.innerHTML))box.insertAdjacentHTML("beforeend",`<div style="margin-top:4px">${m}</div>`)}}}
   catch(e){}
   return r}}
 </script>
