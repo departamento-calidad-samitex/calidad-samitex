@@ -3323,7 +3323,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v168";
+const APP_VER="cs-v169";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3333,6 +3333,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v169",f:"14/12/2026",it:[[["adm","aud"],"📐 <b>La cabecera de Revisión de Moldes, cuadrada a lo ancho de la hoja.</b> El bloque de «Elaborado por / Formato / Versión» quedaba colgado en medio, con un tercio de la hoja vacío a su derecha, mientras los datos y la tabla sí iban de lado a lado. Ahora va alineado con el margen, como el resto de la hoja. Solo cambia Moldes."]]},
  {v:"cs-v168",f:"14/12/2026",it:[[["adm","aud"],"📐 <b>El encabezado de Revisión de Moldes, alineado como los demás.</b> Ahora el título del reporte va en la primera línea y «Departamento de Calidad Samitex» debajo, igual que en Corte, Telas, Avíos, Proceso y Segundas; venía al revés y encima repetía el título en una franja negra aparte. También se fue el «PÁG.: {{PAG}}», que salía con las llaves y todo. Solo cambia la hoja de Moldes."]]},
  {v:"cs-v167",f:"14/12/2026",it:[[["adm","aud"],"📐 <b>Revisión de Moldes ya tiene su formato.</b> El reporte sale con código propio, <b>SA-AC-PR-09.01</b>, en vez del «código por asignar» que venía saliendo. La hoja se firma a mano: lleva sitio de verdad para las tres firmas —auditor de calidad, responsable del molde y jefatura— con el nombre ya impreso debajo y el recordatorio de poner la fecha. El resultado va enmarcado, con sus casillas de aprobado y rechazado, y las observaciones llevan renglones. El V°B° que da la jefatura desde la app sigue saliendo impreso con su firma y su hora."],["adm","📄 Si Control de Documentos prefiere otro código, se cambia en un solo sitio: avísame y lo pongo."]]},
  {v:"cs-v166",f:"14/12/2026",it:[[["adm","aud"],"🖊 <b>Revisión de Moldes ya no pide ninguna firma en la app.</b> Se fue la tarjeta «Firmas» entera, también la de la auditora de calidad: llenas el reporte y lo guardas sin dibujar nada. En el PDF se quedan las tres líneas —auditor de calidad, responsable del molde y jefatura— para firmar a mano, hasta que esté el formato oficial. Ningún otro formato cambia: ahí la firma se sigue pidiendo como siempre."]]},
@@ -6851,7 +6852,13 @@ pdfMoldes=function(r,im){
      aparece donde qHead lo escribe—, así que salía tal cual, con las llaves. Se quita aquí,
      SOLO en la hoja de Moldes; los demás formatos no se tocan. VERSIÓN ocupa las dos
      columnas para que la cabecera no quede coja. */
+  /* v169: y la cabecera, a lo ancho de la hoja. Medida: ocupaba 505 px de 800, o sea que el
+     bloque de ELABORADO/FORMATO quedaba colgado en medio con un tercio de la hoja vacío a su
+     derecha, mientras los datos y la tabla sí van de lado a lado. El width:100% de `.q table`
+     no le llega —`.q` es flex y la tabla se encoge a su contenido—, así que se fuerza aquí,
+     con table-layout:fixed para que mande el colgroup de qHead. Solo en Moldes. */
   let h=qHead(M.t,M.cod,M.ver)
+          .replace('<table class="q-hd">','<table class="q-hd" style="width:100%;table-layout:fixed">')
           .replace('<td class="q-l" style="font-size:7pt"><b>PÁG.:</b> {{PAG}}</td>',"")
           .replace('<td class="q-l" style="font-size:7pt"><b>VERSIÓN:</b>','<td colspan="2" class="q-l" style="font-size:7pt"><b>VERSIÓN:</b>')
         +`<div class="q-gap"></div>`;
