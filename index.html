@@ -1426,6 +1426,9 @@ const rowsDe=(f,k)=>(f.t[k]=f.t[k]||[]);
 /* v86: una hoja en blanco (la que se abre sola) no cuenta como «hoja abierta» */
 function libLlena(h){if(!h)return true;const hay=v=>v!=null&&(typeof v==="object"?Object.values(v).some(hay):String(v).trim()!=="");const c=h.c||{};return Object.keys(c).some(k=>!["fecha","hora","planta","aud","cli"].includes(k)&&hay(c[k]))||hay(h.t)||hay(h.p)||hay(h.ck)||hay(h.obs)||hay(h.dc)||(h.fotos||[]).length>0||!!h.firmaA||!!h.firmaT}
 function blankMF(mod){return{id:newId(),mod,sub:mod==="corte"?"cam":"",dc:{},c:mod==="proceso"?{fecha:today(),hora:new Date().toTimeString().slice(0,5),planta:"SAMITEX"}:{fecha:today()},t:{},p:{},ck:{},obs:{},fotos:[],firmaA:"",firmaT:"",res:"",n:{}}}
+/* v150: `obs` nace como objeto ({}), no como lista. Esto lo deja siempre como lista. */
+function obsArr(o){if(Array.isArray(o))return o.slice();const A=[];
+  Object.keys(o||{}).forEach(k=>{const i=Number(k);if(Number.isInteger(i)&&i>=0)A[i]=o[k]});return A}
 function secs(f){return FORMS[f.mod]||[]}
 function ckItems(f,key){if(f.mod==="corte"){const c=CORTE[f.sub||"cam"];return key==="PZ"?c.pz:c.av}return key}
 function aqlN2(lote){const p=aql(lote);return p?{n:p.n,ac:p.acM,re:p.reM}:null}
@@ -1479,7 +1482,8 @@ function renderMF(){const f=S.mf,M=MODULOS[f.mod];let h="";
    if(ty==="check"){const [,l,key,src]=s,it=ckItems(f,src);f.ck[key]=f.ck[key]||{};
     h+=`<div class="card"><div class="hd"><h3>${l}</h3><span class="sub">✔ conforme · ✘ no conforme · N/A</span></div>${f.mod==="corte"?`<p class="sub">${esc(CORTE[f.sub||"cam"].leg)}</p>`:""}${it.map(([n,a],i)=>`<div class="trow"><span class="nm"><small>${i+1}</small>${esc(title(n))}${a?` <small>(${apl(a)})</small>`:""}</span><span class="tri" data-ck="${key}" data-i="${i}">${[["C","✔"],["X","✘"],["NA","N/A"]].map(([x,t])=>`<button type="button" data-v="${x}" aria-pressed="${f.ck[key][i]===x}">${t}</button>`).join("")}</span></div>`).join("")}</div>`}
    if(ty==="muestreo"){const p=mfMuestreo(f);h+=`<div class="card"><h3>${s[1]}</h3><div class="grid2"><label class="fld"><span>Cant. de corte</span><input data-c="cc" inputmode="numeric" value="${esc(f.c.cc||"")}"></label><label class="fld"><span>Lote auditado</span><input data-c="lote" inputmode="numeric" value="${esc(f.c.lote||"")}"></label></div><div class="plan" id="mfPlan">${p?`<div><b>${p.n}</b><span>Muestra</span></div><div><b>${p.acM}/${p.reM}</b><span>Mayor Ac/Re</span></div><div><b>${p.acm}/${p.rem}</b><span>Menor Ac/Re</span></div><div><b>${fmt(mfTot(f,"df","cant"))}</b><span>Defectos</span></div>`:`<span class="cap">Escribe el lote auditado para calcular la muestra.</span>`}</div></div>`}
-   if(ty==="obs"){const [,l,k,nb]=s,lleno=(f.obs||[]).reduce((m,v,i)=>String(v||"").trim()?i+1:m,0),n=Math.max(nb,f.no||0,lleno+1);f.no=n;
+   if(ty==="obs"){const [,l,k,nb]=s,O=obsArr(f.obs);let lleno=0;for(let i=0;i<O.length;i++)if(String(O[i]==null?"":O[i]).trim())lleno=i+1;
+    const n=Math.max(nb,f.no||0,lleno+1);f.no=n;
     h+=`<div class="card"><h3>${l}</h3>${Array.from({length:n},(_,i)=>`<div class="obsrow"><span class="i">${i+1}</span><input data-o="${i}" value="${esc(f.obs[i]||"")}" aria-label="${esc(l)} ${i+1}"></div>`).join("")}<button type="button" class="btn ghost sm" data-addobs="${nb}">+ Agregar observación</button></div>`}
    if(ty==="fotos")h+=`<div class="card"><h3>${s[1]}</h3><p class="sub">Hasta ${s[2]} fotos con la cámara o de la galería. Debajo de cada foto escribe el defecto u observación que muestra.</p><div class="photos cap" id="mfPhotos" data-max="${s[2]}"></div></div>`;
    if(ty==="res"){const sg=mfSugerido(f);h+=`<div class="card"><h3>${s[1]}</h3>${sg?`<p class="sub">Según los datos: <b>${sg}</b></p>`:""}<div class="seg wide" data-res="1">${s[2].map(o=>`<button type="button" data-v="${esc(o)}" aria-pressed="${(f.res||sg)===o}">${esc(title(o))}</button>`).join("")}</div></div>`}
@@ -3272,7 +3276,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v149";
+const APP_VER="cs-v150";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3282,6 +3286,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v150",f:"14/12/2026",it:[["todos","🚑 Arreglado: los formatos salían en blanco. Desde ayer, al abrir Telas, Avíos, Corte, Primera Muestra, Proceso o Revisión de Moldes, el formulario no aparecía: solo se veía la cabecera, «Firma de supervisor» y «Guardar reporte». Fue un error que se coló con el cambio de las filas sin tope. Ya está corregido y los seis formatos vuelven a salir completos. Segundas y Auditoría Final no se vieron afectados. No se perdió ningún reporte: lo que estaba guardado sigue donde estaba."]]},
  {v:"cs-v149",f:"14/12/2026",it:[["todos","📐 El PDF de Revisión de Moldes ya es el suyo. Hasta ahora salía con la hoja de Primera Muestra: cabecera equivocada, tablas de Evaluación y Medidas vacías y los hallazgos no aparecían por ningún lado. Ahora tiene su propia hoja, con el requerimiento, la prenda, el artículo, el cliente, el responsable del molde, la hora de inicio y fin con el tiempo que duró la revisión, la tabla de hallazgos, las observaciones, si el molde quedó aprobado o rechazado, y las tres firmas."],["adm","📄 Ojo con los moldes ya guardados: su PDF se archivó con la hoja equivocada y sigue así en el Drive. Se rehace al darles el V°B° o al corregir el reporte; los nuevos ya salen bien desde el primer momento."]]},
  {v:"cs-v148",f:"14/12/2026",it:[["todos","➕ Ya no hay tope de filas ni de observaciones. Antes, al llegar a la última fila (29 prendas de segunda, 19 avances, 12 defectos de corte…) el botón «Agregar fila» desaparecía y no había cómo seguir. Ahora el botón nunca se va, y en Observaciones hay un «Agregar observación» para poner todas las que necesites, también en Auditoría Final."],["todos","📄 Lo que pase de la hoja oficial sale en una HOJA DE CONTINUACIÓN al final del PDF, con su misma cabecera y las filas numeradas donde quedó la anterior. La primera hoja no cambia: sigue siendo el formato aprobado, con las mismas filas de siempre."]]},
  {v:"cs-v147",f:"14/12/2026",it:[["aud","📐 En Revisión de Moldes ya puedes poner el artículo. El campo «Artículo» está en «Datos de la revisión», entre Prenda y Cliente, y sale impreso en el PDF junto a los demás datos."]]},
@@ -6016,7 +6021,7 @@ function pagContinuacion(r){
           if(x&&C.some(c=>String(x[c[0]]==null?"":x[c[0]]).trim()))ex.push([i+1,...C.map(c=>x[c[0]])])}
         if(ex.length)bl.push(cntTabla(up(l)+" (CONTINUACIÓN)",["N°",...C.map(c=>up(c[1]))],ex));}
       if(s[0]==="obs"){const [,l]=s,c0=cu.obs;if(c0==null)return;
-        const O=f.obs||[],ex=[];
+        const O=obsArr(f.obs),ex=[];
         for(let i=c0;i<O.length;i++)if(String(O[i]||"").trim())ex.push([i+1,O[i]]);
         if(ex.length)bl.push(cntTabla(up(l)+" (CONTINUACIÓN)",["N°","DETALLE"],ex));}
     });
@@ -6068,7 +6073,7 @@ function pdfMoldes(r,im){
     ${Array.from({length:15},(_,i)=>{const x=H[i]||{};
       return`<tr style="height:5mm"><td>${i+1}</td><td class="q-l">${Q(x.tipo)}</td><td>${Q(x.vr)}</td><td class="q-l">${Q(x.texto)}</td></tr>`}).join("")}</table>`;
   h+=`<div class="q-b" style="font-size:8pt;margin-top:3mm">OBSERVACIONES:</div><table style="font-size:7.5pt">${
-    Array.from({length:4},(_,i)=>`<tr style="height:5.5mm"><td class="q-l" style="border-left:0;border-right:0">${Q((f.obs||[])[i]||"")}</td></tr>`).join("")}</table>`;
+    Array.from({length:4},(_,i)=>`<tr style="height:5.5mm"><td class="q-l" style="border-left:0;border-right:0">${Q(obsArr(f.obs)[i]||"")}</td></tr>`).join("")}</table>`;
   h+=`<table class="q-nb" style="margin-top:3mm;font-size:8pt"><tr>
     <td class="q-b">MOLDE APROBADO ${qBox(r.res==="APROBADO")}</td>
     <td class="q-b">MOLDE RECHAZADO ${qBox(r.res==="RECHAZADO")}</td>
