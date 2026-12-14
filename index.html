@@ -1572,7 +1572,10 @@ const libKey=h=>{const c=(h&&h.c)||{};if(h&&h.mod==="segundas"){const l=NORM(c.l
 function libNom(h){const c=(h&&h.c)||{};if(h&&h.mod==="segundas")return(c.lin?"Línea "+String(c.lin).trim():"Línea nueva")+(c.fecha?" · "+dmy(c.fecha).slice(0,5):"");
   if(h&&h.mod==="corte"){const t0=[c.of?"OF "+String(c.of).trim():"",c.art?title(String(c.art).trim()):""].filter(Boolean).join(" · ")||"OF nueva",C=CORTE[h.sub||"cam"];return t0+(C?" · "+title(C.t).split(" ")[0]:"")}
   const t=[c.of?"OF "+String(c.of).trim():"",c.art?title(String(c.art).trim()):""].filter(Boolean).join(" · ")||"OF nueva";return t+(c.lin?" · "+String(c.lin).trim():"")}
-function libNueva(base){const b=blankMF(LIB.mod);if(S.prueba)b.prueba=1;if(base&&base.c){({proceso:["cli","planta"],corte:["cli","prov"],segundas:["proc","org"]}[LIB.mod]||[]).forEach(k=>{if(base.c[k])b.c[k]=base.c[k]});if(LIB.mod==="corte"&&base.sub)b.sub=base.sub}
+function libNueva(base){const b=blankMF(LIB.mod);if(S.prueba)b.prueba=1;if(base&&base.c){({proceso:["cli","planta"],corte:["cli","prov"],segundas:["proc","org"]}[LIB.mod]||[]).forEach(k=>{if(base.c[k])b.c[k]=base.c[k]});if(LIB.mod==="corte"&&base.sub)b.sub=base.sub;
+  /* v151: la hoja nueva hereda también de dónde salieron esos datos, para que al escribir
+     otra OF el programa pueda corregir lo heredado en vez de dejarlo del cliente anterior */
+  try{if(base._prg)b._prg=JSON.parse(JSON.stringify(base._prg))}catch(e){}}
   b.c.aud=(base&&base.c&&base.c.aud)||(S.admin?"":S.me&&S.me.nombre)||"";
   const i=LIB.ids.indexOf(LIB.act);LIB.ids.splice(i<0?LIB.ids.length:i+1,0,b.id);LIB.h[b.id]=b;LIB.act=b.id;libIdx();libPut(b);return b}
 function libActual(){if(!LIB.ok){const b=blankMF(LIB.mod);b._tmp=1;return b}if(!LIB.ids.length)libNueva(null);return LIB.h[LIB.act]||LIB.h[LIB.ids[0]]}
@@ -2457,12 +2460,29 @@ async function progCargar(force){if(!S.token||S.prueba)return;if(!force&&Date.no
 function progBuscar(of){const k=prgKey(of);if(!k||!PROG||!PROG.of)return null;const x=PROG.of[k];return x?{k,...x,sin:!!(PROG.sin&&PROG.sin[k])}:(PROG.sin&&PROG.sin[k]?{k,...PROG.sin[k],sin:true}:null)}
 function progInfoHtml(x){const L=Array.isArray(x.l)?x.l.join(", "):x.l||"";
   return`<div style="font-size:12.5px;line-height:1.45">📋 <b>Programa de costura</b> · OF ${esc(x.f||x.k)}<br>${[x.c,x.a?"Art. "+x.a:"",x.co,x.m,x.p].filter(Boolean).map(esc).join(" · ")}${L?`<br>Línea: ${esc(L)}`:""}${x.pe?` · Pedido ${esc(x.pe)}`:""}${x.ca?` · ${esc(x.ca)} prendas`:""}${x.e?` · ${esc(x.e)}`:""}</div>${x.sin?`<div style="margin-top:6px;padding:8px 10px;border-radius:8px;background:#c0392b;color:#fff;font-weight:700;font-size:13px">⚠ OF en SINERCORP: pasará revisión 100% por SINERCORP</div>`:""}`}
+/* v151: ¿este valor lo puso el programa (en esta OF o en otra), o lo escribió la auditora?
+   Lo que puso el programa se puede reemplazar al cambiar de OF; lo escrito a mano, no: se avisa. */
+function prgPuesto(F,k,cur){const p=F&&F._prg;
+  return !!(p&&p.v&&String(p.v[k]==null?"":p.v[k]).trim()&&String(p.v[k]).trim()===String(cur).trim())}
+const PRG_LAB={cli:"Cliente",art:"Artículo",color:"Color",desc:"Descripción",lin:"Línea"};
+function prgAvisoDif(dif){return dif.length?`<div style="font-size:12.5px;line-height:1.45;margin-top:4px;font-weight:600;color:var(--crit,#c0392b)">⚠ No coincide con el programa: ${dif.map(([k,cur,p])=>`${esc(PRG_LAB[k]||k)} dice «${esc(cur)}» y el programa dice «${esc(p)}»`).join(" · ")}. Si está mal, bórralo y se llena solo.</div>`:""}
 function progAplicar(el,alerta){const x=progBuscar(el.value);const host=el.closest("label")||el.parentElement;let box=host.parentElement.querySelector(":scope > .prgInfo");
   if(!x){const v=String(el.value||"").trim();if(alerta&&PROG&&PROG.of&&prgKey(v).length>=4){if(!box){box=document.createElement("div");box.className="prgInfo note";box.style.cssText="grid-column:1/-1;margin:2px 0 4px";host.insertAdjacentElement("afterend",box)}box.innerHTML=`<div style="font-size:12.5px;line-height:1.45;font-weight:600">⚠ La OF ${esc(v)} no está en el programa de costura. Revisa que esté bien escrita.</div>`}else if(box)box.remove();return}
   if(!box){box=document.createElement("div");box.className="prgInfo note";box.style.cssText="grid-column:1/-1;margin:2px 0 4px";host.insertAdjacentElement("afterend",box)}box.innerHTML=progInfoHtml(x);
   const lin1=Array.isArray(x.l)&&x.l.length?String(x.l[0]).replace(/\s*\(taller\)$/,""):"";const val={cli:x.c,art:x.a,color:x.co,desc:x.m,lin:(S.mf&&S.mf.mod==="proceso"&&el.id!=="fOf")?(linGrp(lin1)||linGrp(x.m)||""):lin1};let n=0;
-  if(el.id==="fOf"){const ids={cli:"fCli",art:"fArt",color:"fColor",desc:"fDesc",lin:"fLin"};for(const k in ids){if(val[k]&&!String(S.form[k]||"").trim()){S.form[k]=String(val[k]);$(ids[k]).value=S.form[k];n++}}if(n)saveDraft()}
-  else if(S.mf){for(const k in val){const inp=document.querySelector(`#mfBody [data-c="${k}"]`);if(inp&&val[k]&&!String(S.mf.c[k]||"").trim()){S.mf.c[k]=String(val[k]);inp.value=S.mf.c[k];n++}}if(n){saveMF();try{libBarRender()}catch(e){}try{mfFixUpd()}catch(e){}}}
+  const dif=[],nv={};
+  if(el.id==="fOf"){const ids={cli:"fCli",art:"fArt",color:"fColor",desc:"fDesc",lin:"fLin"},F=S.form,otraOf=!(F._prg&&F._prg.of===x.k);
+    for(const k in ids){if(!val[k])continue;const cur=String(F[k]||"").trim(),nue=String(val[k]).trim();
+      if(!cur||(otraOf&&prgPuesto(F,k,cur))){F[k]=nue;$(ids[k]).value=nue;nv[k]=nue;n++}
+      else{if(prgPuesto(F,k,cur))nv[k]=cur;if(cur.toUpperCase()!==nue.toUpperCase())dif.push([k,cur,nue])}}
+    F._prg={of:x.k,v:nv};if(n)saveDraft()}
+  else if(S.mf){const F=S.mf,otraOf=!(F._prg&&F._prg.of===x.k);
+    for(const k in val){const inp=document.querySelector(`#mfBody [data-c="${k}"]`);if(!inp||!val[k])continue;
+      const cur=String(F.c[k]||"").trim(),nue=String(val[k]).trim();
+      if(!cur||(otraOf&&prgPuesto(F,k,cur))){F.c[k]=nue;inp.value=nue;nv[k]=nue;n++}
+      else{if(prgPuesto(F,k,cur))nv[k]=cur;if(cur.toUpperCase()!==nue.toUpperCase())dif.push([k,cur,nue])}}
+    F._prg={of:x.k,v:nv};if(n||dif.length){saveMF();try{libBarRender()}catch(e){}try{mfFixUpd()}catch(e){}}}
+  if(dif.length)box.innerHTML+=prgAvisoDif(dif);
   /* v71: el lote (cantidad de la OF en el programa) también se llena solo */
   const caN=Math.round(parseFloat(String(x.ca||"").replace(/,/g,"")));const ponL=inp=>{if(!inp||inp.readOnly||String(inp.value||"").trim())return;inp.value=caN;inp.dispatchEvent(new Event("input",{bubbles:true}));inp.dispatchEvent(new Event("change",{bubbles:true}));n++};
   if(caN>0){if(el.id==="fOf")ponL($("fLote"));else if(S.mf)["lote","cant"].forEach(k=>ponL(document.querySelector(`#mfBody [data-c="${k}"]`)))}
@@ -3276,7 +3296,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v150";
+const APP_VER="cs-v151";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3286,6 +3306,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v151",f:"14/12/2026",it:[["todos","🏷 El cliente ya no se queda pegado de la hoja anterior. Al abrir una hoja nueva en el libro, el cliente se copia de la hoja de antes para no escribirlo cada vez; pero si luego escribías otra OF, se quedaba el cliente viejo aunque el programa de costura dijera otro. Pasaba lo mismo al cambiar la OF en la misma hoja. Ahora, al escribir la OF, el programa corrige el cliente, el artículo, el color, la descripción y la línea que él mismo había puesto antes."],["todos","✍ Lo que escribes a mano no se toca. Si pusiste algo tú y no coincide con el programa, la app no lo cambia: te lo avisa en rojo debajo de la tarjeta del programa, diciendo qué dice tu formulario y qué dice el programa. Si estaba mal, lo borras y se llena solo."]]},
  {v:"cs-v150",f:"14/12/2026",it:[["todos","🚑 Arreglado: los formatos salían en blanco. Desde ayer, al abrir Telas, Avíos, Corte, Primera Muestra, Proceso o Revisión de Moldes, el formulario no aparecía: solo se veía la cabecera, «Firma de supervisor» y «Guardar reporte». Fue un error que se coló con el cambio de las filas sin tope. Ya está corregido y los seis formatos vuelven a salir completos. Segundas y Auditoría Final no se vieron afectados. No se perdió ningún reporte: lo que estaba guardado sigue donde estaba."]]},
  {v:"cs-v149",f:"14/12/2026",it:[["todos","📐 El PDF de Revisión de Moldes ya es el suyo. Hasta ahora salía con la hoja de Primera Muestra: cabecera equivocada, tablas de Evaluación y Medidas vacías y los hallazgos no aparecían por ningún lado. Ahora tiene su propia hoja, con el requerimiento, la prenda, el artículo, el cliente, el responsable del molde, la hora de inicio y fin con el tiempo que duró la revisión, la tabla de hallazgos, las observaciones, si el molde quedó aprobado o rechazado, y las tres firmas."],["adm","📄 Ojo con los moldes ya guardados: su PDF se archivó con la hoja equivocada y sigue así en el Drive. Se rehace al darles el V°B° o al corregir el reporte; los nuevos ya salen bien desde el primer momento."]]},
  {v:"cs-v148",f:"14/12/2026",it:[["todos","➕ Ya no hay tope de filas ni de observaciones. Antes, al llegar a la última fila (29 prendas de segunda, 19 avances, 12 defectos de corte…) el botón «Agregar fila» desaparecía y no había cómo seguir. Ahora el botón nunca se va, y en Observaciones hay un «Agregar observación» para poner todas las que necesites, también en Auditoría Final."],["todos","📄 Lo que pase de la hoja oficial sale en una HOJA DE CONTINUACIÓN al final del PDF, con su misma cabecera y las filas numeradas donde quedó la anterior. La primera hoja no cambia: sigue siendo el formato aprobado, con las mismas filas de siempre."]]},
