@@ -1776,7 +1776,8 @@ $("mfForm").addEventListener("submit",async e=>{e.preventDefault();const f=S.mf,
   const celdaMF=k=>document.querySelector('#mfBody [data-c="'+k+'"]')||document.querySelector('#mfBody [data-op="'+k+'"]')||(k==="tcor"?document.querySelector('#mfBody [data-sub]'):null);
   const miss=req.filter(([k])=>!String(f.c[k]||"").trim()).map(([k,l])=>({l:l.toLowerCase(),el:celdaMF(k),msg:"Falta: "+l}));if(!f.c.aud)miss.push({l:"auditor",el:null,msg:""});
   if(f.mod==="proceso"&&!String(f.c.of||"").trim()&&!String(f.c.art||"").trim())miss.unshift({l:"OF o artículo",el:celdaMF("of"),msg:"Escribe la OF o el artículo"});
-  if(!isSig(f.firmaA)&&!String(f.firmaA).startsWith("drive:"))miss.push({l:"firma del auditor",el:$("mfA"),msg:"Falta tu firma: dibújala aquí o toca «Usar mi firma»"});
+  /* v166: Revisión de Moldes no lleva firmas dentro de la app; el PDF conserva las líneas para firmar a mano */
+  if(f.mod!=="moldes"&&!isSig(f.firmaA)&&!String(f.firmaA).startsWith("drive:"))miss.push({l:"firma del auditor",el:$("mfA"),msg:"Falta tu firma: dibújala aquí o toca «Usar mi firma»"});
   if(miss.length){const p=marcaFaltas(miss.filter(x=>x.el));err.textContent="Falta: "+listaFaltas(miss.map(x=>x.l))+(p?". Está marcado en rojo.":".");err.hidden=false;toast("Falta completar "+miss.length+" dato"+(miss.length>1?"s":"")+": están marcados en rojo.");return}
   if(!S.mfEdit&&f.c.fecha&&f.c.fecha!==today()&&!(await preguntar("Revisa la fecha",fwMsg(f.c.fecha),"Sí, enviar con "+dmy(f.c.fecha),"No, corregir la fecha"))){const x=document.querySelector('#mfBody [data-c="fecha"]');if(x){x.scrollIntoView({block:"center"});x.focus()}return}
   const bt=$("mfSave");bt.disabled=true;bt.textContent="Armando PDF…";const wasEdit=!!S.mfEdit;let estado="ok",resp=null;
@@ -3322,7 +3323,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v165";
+const APP_VER="cs-v166";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3332,6 +3333,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v166",f:"14/12/2026",it:[[["adm","aud"],"🖊 <b>Revisión de Moldes ya no pide ninguna firma en la app.</b> Se fue la tarjeta «Firmas» entera, también la de la auditora de calidad: llenas el reporte y lo guardas sin dibujar nada. En el PDF se quedan las tres líneas —auditor de calidad, responsable del molde y jefatura— para firmar a mano, hasta que esté el formato oficial. Ningún otro formato cambia: ahí la firma se sigue pidiendo como siempre."]]},
  {v:"cs-v165",f:"14/12/2026",it:[[["adm","aud"],"🖊 <b>Revisión de Moldes</b>: por ahora firma solo la auditora de calidad. Se quitaron el recuadro de firma de «Responsable del molde» y la tarjeta «Firma de supervisor», hasta que esté listo el formato oficial. El nombre del responsable se sigue escribiendo arriba, en los datos de la revisión, y en el PDF se queda su línea para que firme a mano. Los demás formatos no cambian."],["adm","⏱ En <b>Revisión de Moldes</b>, la administradora puede guardar el reporte <b>sin iniciar la revisión</b>: el cronómetro es para quien revisa el molde, y tú estás pasando a la app una revisión que ya se hizo. El reporte sale con el tiempo en «—». Las auditoras siguen igual: foto, «Iniciar revisión» y «Finalizar revisión»."]]},
  {v:"cs-v164",f:"14/12/2026",it:[["adm","✍ <b>Tú decides quién da cada V°B°.</b> En Reportes, debajo de cada reporte que aún no tiene visto bueno, sale <b>«Asignar V°B° a…»</b>: eliges a una auditora de las que tienen poder de firmar y ese reporte le aparece a ella en su Inicio, en <b>Firmas pendientes</b>. Antes, a quien tuviera el poder de firmar le salían todos los reportes de todas, de los últimos cuatro meses. Ahora solo ve lo que tú le marcaste. Puedes quitárselo con «Quitar V°B° asignado». La Jefatura de Calidad sigue viendo todo, como siempre."],["aud","✍ Si la administradora te asigna un reporte para el V°B°, te aparece en tu Inicio, en <b>Firmas pendientes</b>. Solo eso: los reportes que no te asignó no te salen."]]},
  {v:"cs-v163",f:"14/12/2026",it:[["aud","✂ En Auditoría de Corte ya se llena sola también la «Cant. de corte», no solo el «Lote auditado»: sale de la «Cantidad por OF» del cronograma. Si cambias de OF, las dos se ponen al día y te avisa de lo que decían antes. El plan de muestreo se recalcula solo."]]},
@@ -6791,5 +6793,15 @@ if(typeof mldCard==="function"){const _mc=mldCard;
       const i=h.lastIndexOf("</div>");if(i<0)return h;        /* el aviso va dentro de la tarjeta, al final */
       return h.slice(0,i)+`<p class="sub" style="margin:8px 0 0">Como administradora puedes guardar el reporte sin iniciar la revisión: saldrá sin tiempo medido.</p>`+h.slice(i);
     }catch(e){return h}}}
+
+/* ================= v166: Revisión de Moldes, sin firmas en la app ================= */
+/* Karina, sobre la tarjeta entera de Firmas: «que no vaya esto en Revisión de Moldes».
+   La v165 dejó solo la de la auditora; ahora se va también, y con ella la tarjeta.
+   En el PDF se quedan las tres líneas —auditor, responsable del molde y jefatura—
+   para firmar a mano, que es lo que se hace hasta que exista el formato oficial.
+   Solo Moldes: los demás formatos siguen pidiendo su firma como siempre. */
+try{
+  if(Array.isArray(FORMS.moldes))FORMS.moldes=FORMS.moldes.filter(s=>!(s&&s[0]==="firmas"));
+}catch(e){}
 </script>
 </body></html>
