@@ -3272,7 +3272,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v148";
+const APP_VER="cs-v149";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3282,6 +3282,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v149",f:"14/12/2026",it:[["todos","📐 El PDF de Revisión de Moldes ya es el suyo. Hasta ahora salía con la hoja de Primera Muestra: cabecera equivocada, tablas de Evaluación y Medidas vacías y los hallazgos no aparecían por ningún lado. Ahora tiene su propia hoja, con el requerimiento, la prenda, el artículo, el cliente, el responsable del molde, la hora de inicio y fin con el tiempo que duró la revisión, la tabla de hallazgos, las observaciones, si el molde quedó aprobado o rechazado, y las tres firmas."],["adm","📄 Ojo con los moldes ya guardados: su PDF se archivó con la hoja equivocada y sigue así en el Drive. Se rehace al darles el V°B° o al corregir el reporte; los nuevos ya salen bien desde el primer momento."]]},
  {v:"cs-v148",f:"14/12/2026",it:[["todos","➕ Ya no hay tope de filas ni de observaciones. Antes, al llegar a la última fila (29 prendas de segunda, 19 avances, 12 defectos de corte…) el botón «Agregar fila» desaparecía y no había cómo seguir. Ahora el botón nunca se va, y en Observaciones hay un «Agregar observación» para poner todas las que necesites, también en Auditoría Final."],["todos","📄 Lo que pase de la hoja oficial sale en una HOJA DE CONTINUACIÓN al final del PDF, con su misma cabecera y las filas numeradas donde quedó la anterior. La primera hoja no cambia: sigue siendo el formato aprobado, con las mismas filas de siempre."]]},
  {v:"cs-v147",f:"14/12/2026",it:[["aud","📐 En Revisión de Moldes ya puedes poner el artículo. El campo «Artículo» está en «Datos de la revisión», entre Prenda y Cliente, y sale impreso en el PDF junto a los demás datos."]]},
  {v:"cs-v146",f:"11/12/2026",it:[[["adm","aud"],"✍ Arreglada la bandeja <b>Firmas pendientes (V°B°)</b> de la versión anterior: a la auditora con poder de firma le aparecía el Inicio de Jefatura, sin la lista de procesos, así que no podía entrar a sus formatos. Ya no: ve su Inicio de siempre y además la bandeja para firmar."]]},
@@ -6043,5 +6044,48 @@ $("obsList").addEventListener("click",e=>{
   if(!e.target.closest("[data-afobs]"))return;
   if(!S.form||!Array.isArray(S.form.obs))return;
   S.form.obs.push({t:"",ft:"",pf:""});renderObs();try{saveDraft()}catch(e2){}});
+
+/* ================= v149: la hoja propia del PDF de Revisión de Moldes =================
+   `paginasDe` no tenía rama para "moldes", así que caía en el else final y el reporte se
+   imprimía con la hoja de PRIMERA MUESTRA: cabecera equivocada, tablas de Evaluación y
+   Medidas vacías y ni un hallazgo. Viene de la v136. Aquí va su hoja, con los mismos
+   bloques que el formulario: datos, tiempo de revisión, hallazgos, observaciones,
+   resultado y firmas. */
+function pdfMoldes(r,im){
+  const f=r.f||{},c=f.c||{},H=rowsDe(f,"hz"),M=MODULOS.moldes,ini=Number(c.mIni||0),fin=Number(c.mFin||0);
+  let h=qHead("DPTO. DE ASEGURAMIENTO DE CALIDAD",M.cod,M.ver,"CALIDAD SAMITEX")+
+    `<div style="background:#262626;color:#fff;font-weight:bold;font-size:11pt;text-align:center;padding:1.2mm;margin-top:1.5mm">${Q(M.t)}</div><div class="q-gap"></div>`;
+  h+=qInf([[["REQUERIMIENTO:",c.req],["PRENDA:",c.prenda],["ARTÍCULO:",c.art]],
+           [["CLIENTE:",c.cli],["FECHA:",dmy(c.fecha)],["AUDITOR:",r.aud]],
+           [["RESPONSABLE DEL MOLDE:",c.resp]]]);
+  h+=`<table class="q-inf" style="margin-top:1mm"><tr>
+    <td class="q-k" style="width:1%">INICIO:</td><td class="q-v" style="width:14%">${ini?new Date(ini).toTimeString().slice(0,5):"—"}</td>
+    <td class="q-k" style="width:1%">FIN:</td><td class="q-v" style="width:14%">${fin?new Date(fin).toTimeString().slice(0,5):"—"}</td>
+    <td class="q-k" style="width:1%">TIEMPO DE REVISIÓN:</td><td class="q-v q-b" style="width:22%">${mldDur(f)?Q(mldReloj(mldDur(f))):"—"}</td>
+    </tr></table><div class="q-gap"></div>`;
+  h+=`<table style="font-size:7.5pt"><colgroup><col style="width:7%"><col style="width:24%"><col style="width:13%"><col></colgroup>
+    <tr>${"N°|TIPO DE DEFECTO|VARIANTE|QUÉ SE ENCONTRÓ".split("|").map(x=>`<th style="background:#262626;color:#fff">${x}</th>`).join("")}</tr>
+    ${Array.from({length:15},(_,i)=>{const x=H[i]||{};
+      return`<tr style="height:5mm"><td>${i+1}</td><td class="q-l">${Q(x.tipo)}</td><td>${Q(x.vr)}</td><td class="q-l">${Q(x.texto)}</td></tr>`}).join("")}</table>`;
+  h+=`<div class="q-b" style="font-size:8pt;margin-top:3mm">OBSERVACIONES:</div><table style="font-size:7.5pt">${
+    Array.from({length:4},(_,i)=>`<tr style="height:5.5mm"><td class="q-l" style="border-left:0;border-right:0">${Q((f.obs||[])[i]||"")}</td></tr>`).join("")}</table>`;
+  h+=`<table class="q-nb" style="margin-top:3mm;font-size:8pt"><tr>
+    <td class="q-b">MOLDE APROBADO ${qBox(r.res==="APROBADO")}</td>
+    <td class="q-b">MOLDE RECHAZADO ${qBox(r.res==="RECHAZADO")}</td>
+    <td class="q-b">HALLAZGOS: ${fmt(H.filter(x=>x&&(String(x.tipo||"").trim()||String(x.texto||"").trim())).length)}</td></tr></table>`;
+  h+=qSig([["AUDITOR DE CALIDAD","A",r.aud],["RESPONSABLE DEL MOLDE","T",c.resp],["JEFE DE ASEG. DE LA CALIDAD","VB"]],im,qVB(r));
+  const pg=[pagina(h)];
+  if(im&&im.fotos&&im.fotos.length)pg.push(pagina(qFotos(r,im,"FOTOS DE LAS PIEZAS Y DE LOS HALLAZGOS")));
+  return pg}
+
+/* ya tiene hoja propia: su cupo vuelve a ser el real (15 hallazgos, 4 observaciones) */
+CUPO.moldes={hz:15,obs:4};
+
+{const _pgM=paginasDe;
+ paginasDe=function(r,im){
+   if((r&&(r.mod||"af"))!=="moldes")return _pgM.apply(this,arguments);
+   const pg=pdfMoldes(r,im);
+   try{const x=pagContinuacion(r);if(x)pg.push(x)}catch(e){}
+   return pg}}
 </script>
 </body></html>
