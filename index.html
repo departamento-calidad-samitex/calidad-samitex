@@ -1474,12 +1474,13 @@ function renderMF(){const f=S.mf,M=MODULOS[f.mod];let h="";
    if(ty==="campos")h+=`<div class="card"><h3>${s[1]}</h3><div class="grid2">${s[2].map(([k,l,t])=>`<label class="fld${t==="aud"?"":(l.length>16?" full":"")}"><span>${esc(k==="tp"&&f.mod==="corte"?title(CORTE[f.sub||"cam"].tp):l)}</span><input data-c="${k}" ${t==="fecha"?'type="date"':""} ${t==="aud"?"readonly":""} value="${esc(t==="aud"?title(f.c.aud||(S.me&&S.me.nombre)||""):f.c[k]??"")}"${k==="tp"&&f.mod==="corte"?` placeholder="${esc(CORTE[f.sub||"cam"].leg)}"`:""}></label>`).join("")}</div></div>`;
    if(ty==="op")h+=`<div class="card"><h3>${s[1]}</h3><div class="seg wide" data-op="${s[2]}">${s[3].map(o=>`<button type="button" data-v="${esc(o)}" aria-pressed="${f.c[s[2]]===o}">${esc(title(o))}</button>`).join("")}</div></div>`;
    if(ty==="pruebas")h+=`<div class="card"><h3>${s[1]}</h3><p class="sub">Dos lecturas por prueba · A = aprobado · R = rechazado</p>${s[3].map(([k,l,std,rq])=>`<div class="mrow"><b>${esc(l)}</b><span class="sub">STD ${esc(std)}</span>${[0,1].map(i=>{const P=f.p[k+i]||{};return`<div class="grid3">${rq?`<input data-p="${k+i}" data-f="req" value="${esc(P.req||"")}" placeholder="Requer. ${i+1}">`:"<span></span>"}<input data-p="${k+i}" data-f="res" value="${esc(P.res||"")}" placeholder="Resultado ${i+1}"><span class="tri" data-p="${k+i}" data-f="ar">${["A","R"].map(x=>`<button type="button" data-v="${x}" aria-pressed="${P.ar===x}">${x}</button>`).join("")}</span></div>`}).join("")}</div>`).join("")}</div>`;
-   if(ty==="tabla"){const [,l,tk,max,cols]=s,R=rowsDe(f,tk),n=Math.min(max,Math.max(f.n[tk]||0,R.filter(x=>x&&Object.values(x).some(v=>v!==""&&v!=null)).length+1,1));f.n[tk]=n;
-    h+=`<div class="card"><div class="hd"><h3>${l}</h3><span class="sub">${n} de ${max} filas</span></div>${Array.from({length:n},(_,r)=>{autoFila(f,tk,r);return`<div class="mrow"><span class="num">${r+1}</span><div class="grid2">${cols.map(c=>celda(f,tk,r,c)).join("")}</div></div>`}).join("")}${n<max?`<button type="button" class="btn ghost sm" data-addrow="${tk}">+ Agregar fila</button>`:""}${tk==="df"||tk==="sg"?`<p class="sub">Total: <b id="tot_${tk}">${fmt(mfTot(f,tk,tk==="df"?"cant":"cant"))}</b></p>`:""}</div>`}
+   if(ty==="tabla"){const [,l,tk,max,cols]=s,R=rowsDe(f,tk),n=Math.max(f.n[tk]||0,R.filter(x=>x&&Object.values(x).some(v=>v!==""&&v!=null)).length+1,1);f.n[tk]=n;
+    h+=`<div class="card"><div class="hd"><h3>${l}</h3><span class="sub">${n} fila${n===1?"":"s"}${n>max?` · ${n-max} en hoja aparte`:""}</span></div>${Array.from({length:n},(_,r)=>{autoFila(f,tk,r);return`<div class="mrow"><span class="num">${r+1}</span><div class="grid2">${cols.map(c=>celda(f,tk,r,c)).join("")}</div></div>`}).join("")}<button type="button" class="btn ghost sm" data-addrow="${tk}">+ Agregar fila</button>${tk==="df"||tk==="sg"?`<p class="sub">Total: <b id="tot_${tk}">${fmt(mfTot(f,tk,tk==="df"?"cant":"cant"))}</b></p>`:""}</div>`}
    if(ty==="check"){const [,l,key,src]=s,it=ckItems(f,src);f.ck[key]=f.ck[key]||{};
     h+=`<div class="card"><div class="hd"><h3>${l}</h3><span class="sub">✔ conforme · ✘ no conforme · N/A</span></div>${f.mod==="corte"?`<p class="sub">${esc(CORTE[f.sub||"cam"].leg)}</p>`:""}${it.map(([n,a],i)=>`<div class="trow"><span class="nm"><small>${i+1}</small>${esc(title(n))}${a?` <small>(${apl(a)})</small>`:""}</span><span class="tri" data-ck="${key}" data-i="${i}">${[["C","✔"],["X","✘"],["NA","N/A"]].map(([x,t])=>`<button type="button" data-v="${x}" aria-pressed="${f.ck[key][i]===x}">${t}</button>`).join("")}</span></div>`).join("")}</div>`}
    if(ty==="muestreo"){const p=mfMuestreo(f);h+=`<div class="card"><h3>${s[1]}</h3><div class="grid2"><label class="fld"><span>Cant. de corte</span><input data-c="cc" inputmode="numeric" value="${esc(f.c.cc||"")}"></label><label class="fld"><span>Lote auditado</span><input data-c="lote" inputmode="numeric" value="${esc(f.c.lote||"")}"></label></div><div class="plan" id="mfPlan">${p?`<div><b>${p.n}</b><span>Muestra</span></div><div><b>${p.acM}/${p.reM}</b><span>Mayor Ac/Re</span></div><div><b>${p.acm}/${p.rem}</b><span>Menor Ac/Re</span></div><div><b>${fmt(mfTot(f,"df","cant"))}</b><span>Defectos</span></div>`:`<span class="cap">Escribe el lote auditado para calcular la muestra.</span>`}</div></div>`}
-   if(ty==="obs"){const [,l,k,n]=s;h+=`<div class="card"><h3>${l}</h3>${Array.from({length:n},(_,i)=>`<div class="obsrow"><span class="i">${i+1}</span><input data-o="${i}" value="${esc(f.obs[i]||"")}" aria-label="${esc(l)} ${i+1}"></div>`).join("")}</div>`}
+   if(ty==="obs"){const [,l,k,nb]=s,lleno=(f.obs||[]).reduce((m,v,i)=>String(v||"").trim()?i+1:m,0),n=Math.max(nb,f.no||0,lleno+1);f.no=n;
+    h+=`<div class="card"><h3>${l}</h3>${Array.from({length:n},(_,i)=>`<div class="obsrow"><span class="i">${i+1}</span><input data-o="${i}" value="${esc(f.obs[i]||"")}" aria-label="${esc(l)} ${i+1}"></div>`).join("")}<button type="button" class="btn ghost sm" data-addobs="${nb}">+ Agregar observación</button></div>`}
    if(ty==="fotos")h+=`<div class="card"><h3>${s[1]}</h3><p class="sub">Hasta ${s[2]} fotos con la cámara o de la galería. Debajo de cada foto escribe el defecto u observación que muestra.</p><div class="photos cap" id="mfPhotos" data-max="${s[2]}"></div></div>`;
    if(ty==="res"){const sg=mfSugerido(f);h+=`<div class="card"><h3>${s[1]}</h3>${sg?`<p class="sub">Según los datos: <b>${sg}</b></p>`:""}<div class="seg wide" data-res="1">${s[2].map(o=>`<button type="button" data-v="${esc(o)}" aria-pressed="${(f.res||sg)===o}">${esc(title(o))}</button>`).join("")}</div></div>`}
    if(ty==="firmas")h+=`<div class="card"><h3>Firmas</h3>${s[1].map(([k,l])=>`<div class="sig"><div class="row"><b>${esc(l)}</b><span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${k==="A"?'<button type="button" class="btn sm" data-mifu="A">✍ Usar mi firma</button><button type="button" class="btn ghost sm" data-mifg="A">💾 Guardar mi firma</button>':""}<button type="button" class="btn ghost sm" data-mclr="${k}">Borrar</button></span></div><canvas id="mf${k}" aria-label="Firma ${esc(l)}"></canvas></div>`).join("")}<p class="sub">El V°B° de la jefatura se da desde el historial de la administradora.</p></div>`});
@@ -1505,6 +1506,7 @@ $("mfBody").addEventListener("click",e=>{const f=S.mf;if(!f)return;const b=e.tar
   if(b.dataset.dc){const c=b.dataset.dc,dc=f.dc=f.dc||{},v=Math.max(0,(Number(dc[c])||0)+Number(b.dataset.d));if(v)dc[c]=v;else delete dc[c];if(!DC_OPEN){$("dcBox").innerHTML=dcInner(f);refreshMFbits();saveMF();return}
     const e=document.querySelector(`[data-dcv="${c}"]`);if(e)e.textContent=v||"";const row=b.closest("[data-dcrow]");if(row)row.style.background=v?"var(--gold-soft)":"";refreshMFbits();saveMF();return}
   if(b.dataset.addrow){f.n[b.dataset.addrow]=(f.n[b.dataset.addrow]||1)+1;renderMF();saveMF();return}
+  if(b.dataset.addobs){f.no=Math.max(Number(b.dataset.addobs)||0,f.no||0)+1;renderMF();saveMF();return}
   if(b.dataset.mclr){mpads[b.dataset.mclr].clear();saveMF();return}
   if(g.dataset.sub){f.sub=b.dataset.v;f.ck={};renderMF();saveMF();return}
   if(g.dataset.op){f.c[g.dataset.op]=b.dataset.v}
@@ -3270,7 +3272,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v147";
+const APP_VER="cs-v148";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3280,6 +3282,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v148",f:"14/12/2026",it:[["todos","➕ Ya no hay tope de filas ni de observaciones. Antes, al llegar a la última fila (29 prendas de segunda, 19 avances, 12 defectos de corte…) el botón «Agregar fila» desaparecía y no había cómo seguir. Ahora el botón nunca se va, y en Observaciones hay un «Agregar observación» para poner todas las que necesites, también en Auditoría Final."],["todos","📄 Lo que pase de la hoja oficial sale en una HOJA DE CONTINUACIÓN al final del PDF, con su misma cabecera y las filas numeradas donde quedó la anterior. La primera hoja no cambia: sigue siendo el formato aprobado, con las mismas filas de siempre."]]},
  {v:"cs-v147",f:"14/12/2026",it:[["aud","📐 En Revisión de Moldes ya puedes poner el artículo. El campo «Artículo» está en «Datos de la revisión», entre Prenda y Cliente, y sale impreso en el PDF junto a los demás datos."]]},
  {v:"cs-v146",f:"11/12/2026",it:[[["adm","aud"],"✍ Arreglada la bandeja <b>Firmas pendientes (V°B°)</b> de la versión anterior: a la auditora con poder de firma le aparecía el Inicio de Jefatura, sin la lista de procesos, así que no podía entrar a sus formatos. Ya no: ve su Inicio de siempre y además la bandeja para firmar."]]},
  {v:"cs-v145",f:"11/12/2026",it:[["adm","👥 «Equipo y accesos» cabe ahora en una pantalla. Las personas salen agrupadas por cargo —Auditoras de calidad, Supervisores de producción, Jefatura, Gerencia, Almacén— y cada una ocupa una sola línea con su nombre y su estado. Tocas el nombre y se abre encima una ventana con todo lo suyo: rol, clave, firma, líneas que firma, permisos y los botones de aprobar, bloquear o eliminar. Cierras con «Listo», con la flecha de atrás o tocando fuera. Cada grupo se abre y se cierra tocando su título, y la app recuerda cómo lo dejaste."],[["adm","aud"],"🖥 <b>Revisión de Moldes</b> se acomoda a la pantalla de la computadora, que es donde se hace: los datos de tres en tres, los hallazgos como una tabla con una línea por hallazgo y el encabezado una sola vez arriba, y las tarjetas repartidas en dos columnas. Se baja mucho menos. En el celular queda igual que siempre."],[["adm","aud"],"✍ <b>La auditora con poder de firma ya puede dar su V°B°.</b> En «Equipo y accesos» siempre estuvo el botón <b>Poder de firmar (V°B°): Sí</b>, pero hasta ahora no servía de nada si la persona no era Jefatura de Calidad. Ya no: a quien le pongas ese «Sí» le aparece en Inicio la tarjeta <b>Firmas pendientes (V°B°)</b>, con los reportes que le toca firmar, el botón para ver el PDF y el de dar el V°B° con su propia firma."]]},
@@ -5971,5 +5974,74 @@ if(typeof cargarVBAud==="function"){
         return}
       VBA=r.rows||[];renderVBAud()}
     catch(x){$("vbAudSub").textContent="Sin conexión."}}}
+
+/* ================= v148: sin tope de filas ni de observaciones =================
+   Las tablas y las observaciones tenian un tope fijo (29 prendas de segunda, 19 avances,
+   6 observaciones en Auditoria Final...) y al llegar a el desaparecia el boton de agregar.
+   Ahora el boton nunca se va. Lo que pase del cupo de la hoja oficial se imprime en una
+   HOJA DE CONTINUACION al final del PDF, para no deformar el formato aprobado. */
+
+/* cuanto cabe en la hoja oficial de cada formato, tal cual el papel */
+const CUPO={
+  af:{obs:6},
+  telas:{rol:25,obs:6},
+  avios:{it:18,obs:5},
+  corte:{df:12,obs:5},
+  segundas:{sg:29},
+  muestra:{ev:19,md:9,obs:3},
+  proceso:{av:19,obs:7},
+  /* Moldes todavia no tiene hoja propia en el PDF (sale con la de Primera Muestra, que no
+     imprime los hallazgos): por eso su cupo de hallazgos es 0 y van todos a la continuacion */
+  moldes:{hz:0,obs:3}};
+
+function cntTabla(tit,cab,filas){
+  return`<table style="font-size:7pt;margin-top:1.5mm"><tr><th colspan="${cab.length}" style="background:#000;color:#fff;text-align:left">${Q(tit)}</th></tr>`+
+    `<tr>${cab.map(c=>`<th style="background:#ddd">${Q(c)}</th>`).join("")}</tr>`+
+    filas.map(F=>`<tr style="height:4.3mm">${F.map(v=>`<td>${Q(v==null?"":v)}</td>`).join("")}</tr>`).join("")+`</table>`}
+
+function pagContinuacion(r){
+  const mod=r.mod||"af",cu=CUPO[mod]||{},bl=[];
+  if(mod==="af"){
+    const c0=cu.obs||0,O=r.obs||[],ex=[];
+    for(let i=c0;i<O.length;i++){const o=O[i]||{};
+      if(String(o.t||"").trim()||String(o.ft||"").trim()||String(o.pf||"").trim())ex.push([i+1,o.t,o.ft,o.pf])}
+    if(ex.length)bl.push(cntTabla("OBSERVACIONES (CONTINUACIÓN)",["N°","OBSERVACIÓN","REQ. FICHA TÉCNICA","PRENDA FÍSICA"],ex));
+  }else{
+    const f=r.f||{},ss=FORMS[mod]||[];
+    ss.forEach(s=>{
+      if(s[0]==="tabla"){const [,l,tk,,cols]=s,c0=cu[tk];if(c0==null)return;
+        const C=cols.flatMap(x=>x[2]==="falla3"?FALLA3.map(([k,t])=>[k,t]):[x]),R=rowsDe(f,tk),ex=[];
+        for(let i=c0;i<R.length;i++){const x=R[i];
+          if(x&&C.some(c=>String(x[c[0]]==null?"":x[c[0]]).trim()))ex.push([i+1,...C.map(c=>x[c[0]])])}
+        if(ex.length)bl.push(cntTabla(up(l)+" (CONTINUACIÓN)",["N°",...C.map(c=>up(c[1]))],ex));}
+      if(s[0]==="obs"){const [,l]=s,c0=cu.obs;if(c0==null)return;
+        const O=f.obs||[],ex=[];
+        for(let i=c0;i<O.length;i++)if(String(O[i]||"").trim())ex.push([i+1,O[i]]);
+        if(ex.length)bl.push(cntTabla(up(l)+" (CONTINUACIÓN)",["N°","DETALLE"],ex));}
+    });
+  }
+  if(!bl.length)return null;
+  const M=MODULOS[mod]||{};
+  return pagina(qHead(M.t||M.n||"",M.cod||"",M.ver||"","SAMITEX · GESTIÓN DE CALIDAD")+
+    `<div style="text-align:center;font-weight:bold;font-size:9pt;margin:2mm 0">HOJA DE CONTINUACIÓN</div>`+
+    bl.join('<div class="q-gap"></div>'),M.land)}
+
+{const _pgC=paginasDe;
+ paginasDe=function(r,im){const pg=_pgC.apply(this,arguments);
+   try{const x=pagContinuacion(r);if(x)pg.push(x)}catch(e){}
+   return pg}}
+
+/* Auditoria Final: su pantalla de observaciones es aparte, con su propia lista */
+if(typeof renderObs==="function"){const _roC=renderObs;
+  renderObs=function(){const x=_roC.apply(this,arguments);
+    try{const L=$("obsList");
+      if(L&&!L.querySelector("[data-afobs]"))
+        L.insertAdjacentHTML("beforeend",`<button type="button" class="btn ghost sm" data-afobs="1" style="margin-top:8px">+ Agregar observación</button>`);
+    }catch(e){}
+    return x}}
+$("obsList").addEventListener("click",e=>{
+  if(!e.target.closest("[data-afobs]"))return;
+  if(!S.form||!Array.isArray(S.form.obs))return;
+  S.form.obs.push({t:"",ft:"",pf:""});renderObs();try{saveDraft()}catch(e2){}});
 </script>
 </body></html>
