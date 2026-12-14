@@ -2464,7 +2464,7 @@ function progInfoHtml(x){const L=Array.isArray(x.l)?x.l.join(", "):x.l||"";
    Lo que puso el programa se puede reemplazar al cambiar de OF; lo escrito a mano, no: se avisa. */
 function prgPuesto(F,k,cur){const p=F&&F._prg;
   return !!(p&&p.v&&String(p.v[k]==null?"":p.v[k]).trim()&&String(p.v[k]).trim()===String(cur).trim())}
-const PRG_LAB={cli:"Cliente",art:"Artículo",color:"Color",desc:"Descripción",lin:"Línea",lote:"Lote auditado",cant:"Cant. total"};
+const PRG_LAB={cli:"Cliente",art:"Artículo",color:"Color",desc:"Descripción",lin:"Línea",lote:"Lote auditado",cant:"Cant. total",cc:"Cant. de corte"};
 /* v152: lo que el programa corrigió por encima de lo que había (hoy solo el cliente) */
 function prgAvisoCam(cam){return cam.length?`<div style="font-size:12.5px;line-height:1.45;margin-top:4px;font-weight:600">✏ Puesto al día con el programa: ${cam.map(([k,cur,p])=>`${esc(PRG_LAB[k]||k)} decía «${esc(cur)}» y ahora dice «${esc(p)}»`).join(" · ")}.</div>`:""}
 function prgAvisoDif(dif){return dif.length?`<div style="font-size:12.5px;line-height:1.45;margin-top:4px;font-weight:600;color:var(--crit,#c0392b)">⚠ No coincide con el programa: ${dif.map(([k,cur,p])=>`${esc(PRG_LAB[k]||k)} dice «${esc(cur)}» y el programa dice «${esc(p)}»`).join(" · ")}. Si está mal, bórralo y se llena solo.</div>`:""}
@@ -2505,7 +2505,8 @@ function progAplicar(el,alerta){const x=progBuscar(el.value);const host=el.close
   const prgPuestoCa=cur=>!!(Fca&&Fca._prgCa&&String(Fca._prgCa.v||"")===cur);
   if(caN>0){if(el.id==="fOf")ponL($("fLote"),"lote");
     else if(S.mf){ponL(document.querySelector('#mfBody [data-c="lote"]'),"lote");
-      ponL(document.querySelector('#mfBody [data-c="cant"]'),"cant")}
+      ponL(document.querySelector('#mfBody [data-c="cant"]'),"cant");
+      ponL(document.querySelector('#mfBody [data-c="cc"]'),"cc")/* v163: la cantidad de corte, como el lote */}
     if(Fca)Fca._prgCa={of:x.k,v:String(caN)}}
   if(cam.length)box.innerHTML+=prgAvisoCam(cam);
   if(dif.length)box.innerHTML+=prgAvisoDif(dif);
@@ -3321,7 +3322,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v162";
+const APP_VER="cs-v163";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3331,6 +3332,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v163",f:"14/12/2026",it:[["aud","✂ En Auditoría de Corte ya se llena sola también la «Cant. de corte», no solo el «Lote auditado»: sale de la «Cantidad por OF» del cronograma. Si cambias de OF, las dos se ponen al día y te avisa de lo que decían antes. El plan de muestreo se recalcula solo."]]},
  {v:"cs-v162",f:"14/12/2026",it:[["aud","✂ El «Nombre del material» del cronograma ahora se escribe también en la prenda: en Auditoría de Corte va al «Tipo de prenda» (la descripción sigue en su campo) y en Revisión de Moldes al campo «Prenda». Si ya habías escrito la prenda a mano, no se toca."]]},
  {v:"cs-v161",f:"14/12/2026",it:[["aud","✂ Si la prenda no se llena sola, ahora la app te dice por qué: o esa OF no está en el programa de costura, o está pero sin la prenda (y te enseña qué sí trae de esa OF). Además, al subir el programa de costura ya vale que la columna se llame «TIPO DE PRENDA» o «COLOR DE TELA»: antes solo valía el nombre exacto. Si te pasaba eso, vuelve a subir el programa de costura y se arregla."]]},
  {v:"cs-v160",f:"14/12/2026",it:[["aud","✂ En Auditoría de Corte y Revisión de Moldes ahora se llena todo lo que se pueda saber. Faltaba el requerimiento, que el plan sí traía. Y lo que el plan no tiene (prenda y color) se busca en el programa de costura por la OF del plan. Lo que tú ya escribiste no se toca, y la ficha verde te dice qué vino de cada sitio. El responsable del molde, el entalle, la composición, las tallas y el proveedor no están en ninguno de los dos: esos van a mano."]]},
@@ -6682,5 +6684,25 @@ function plcMaterialAPrenda(x){if(!x||!S.mf)return [];
   /* antes que nada, para que el programa de costura no se le adelante */
   try{if(el&&S.mf){const x=plcBuscar(el.value,campo);if(x)plcMaterialAPrenda(x)}}catch(e){}
   return _pa3.apply(this,arguments)}}
+
+/* ================= v163: la «Cant. de corte» también se llena sola
+   En Auditoría de Corte el bloque de muestreo tiene dos cifras: «Cant. de corte» y «Lote
+   auditado». El plan llenaba solo el lote. La cantidad del cronograma («Cantidad por OF»)
+   es justo la de corte, así que va a las dos, y se pone al día al cambiar de OF igual que
+   el lote. */
+function plcCantCorte(x){if(!x||!S.mf)return null;
+  const n=String(x.cant==null?"":x.cant).replace(/,/g,"").trim();if(!n)return null;
+  const inp=document.querySelector('#mfBody [data-c="cc"]');if(!inp||inp.readOnly)return null;
+  const cur=String(S.mf.c.cc||"").trim();if(cur===n)return null;
+  S.mf.c.cc=n;inp.value=n;inp.dispatchEvent(new Event("input",{bubbles:true}));
+  return cur?[cur,n]:null}
+{const _pa4=plcAplicar;plcAplicar=function(el,campo){const r=_pa4.apply(this,arguments);
+  try{if(el&&S.mf){const x=plcBuscar(el.value,campo);
+    if(x){const cam=plcCantCorte(x);
+      if(cam){const lb=el.closest("label"),box=lb&&lb.parentElement&&lb.parentElement.querySelector(":scope > .plcInfo");
+        if(box)box.insertAdjacentHTML("beforeend",
+          `<div style="margin-top:4px">✏ Cant. de corte decía «${esc(cam[0])}» y ahora dice «${esc(cam[1])}»</div>`)}}}}
+  catch(e){}
+  return r}}
 </script>
 </body></html>
