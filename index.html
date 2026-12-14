@@ -1771,7 +1771,10 @@ async function imgsDe(f,id){const tieneVB=!!((S.editing&&S.editSrc&&S.editSrc.vb
   return{...supIm(S.mfSrc||S.editSrc||{}),firmaVB:srv&&srv.ok?srv.firmaVB||"":"",vbNom:srv&&srv.ok?srv.vbNom||"":"",firmaA:g("firmaA"),firmaT:g("firmaT"),fotos:f.fotos.map(x=>x.b64?"data:image/jpeg;base64,"+x.b64:x.src||(srv&&srv.ok?((srv.fotos||[]).find(y=>y.id===x.id)||{}).src:"")||"").filter(Boolean)}}
 /* ---- guardar formato genérico (con cola sin señal) ---- */
 $("mfForm").addEventListener("submit",async e=>{e.preventDefault();const f=S.mf,err=$("mfErr");err.hidden=true;$("mfDone").hidden=true;
-  const req={telas:[["prov","Proveedor"],["fecha","Fecha"]],avios:[["prov","Proveedor"],["fecha","Fecha"]],corte:[...(S.mfEdit?[]:[["tcor","Tipo de corte"]]),["cli","Cliente"],["fecha","Fecha"],["lote","Lote auditado"]],segundas:[["fecha","Fecha"],["lin","Línea"]],proceso:[["cli","Cliente"],["lin","Línea"],["fecha","Fecha"],["cant","Cant. total"]],muestra:[["cli","Cliente"],["fecha","Fecha"]]}[f.mod]||[];
+  const req={telas:[["prov","Proveedor"],["fecha","Fecha"]],avios:[["prov","Proveedor"],["fecha","Fecha"]],corte:[...(S.mfEdit?[]:[["tcor","Tipo de corte"]]),["cli","Cliente"],["fecha","Fecha"],["lote","Lote auditado"]],segundas:[["fecha","Fecha"],["lin","Línea"]],proceso:[["cli","Cliente"],["lin","Línea"],["fecha","Fecha"],["cant","Cant. total"]],muestra:[["cli","Cliente"],["fecha","Fecha"]],
+    /* v170: en Moldes hay que decir si es construcción o adaptación, como en Corte se dice
+       si es muestra o producción. Si no, la hoja sale con las dos casillas vacías. */
+    moldes:[["tipom","Tipo de trabajo"]]}[f.mod]||[];
   limpiaFaltas($("mfForm"));
   const celdaMF=k=>document.querySelector('#mfBody [data-c="'+k+'"]')||document.querySelector('#mfBody [data-op="'+k+'"]')||(k==="tcor"?document.querySelector('#mfBody [data-sub]'):null);
   const miss=req.filter(([k])=>!String(f.c[k]||"").trim()).map(([k,l])=>({l:l.toLowerCase(),el:celdaMF(k),msg:"Falta: "+l}));if(!f.c.aud)miss.push({l:"auditor",el:null,msg:""});
@@ -3323,7 +3326,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v169";
+const APP_VER="cs-v170";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3333,6 +3336,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v170",f:"14/12/2026",it:[[["adm","aud"],"📐 <b>En Revisión de Moldes ya se elige si es construcción de molde o adaptaciones.</b> Salen dos botones debajo de los datos de la revisión: tocas uno y queda marcado, como el «muestra o producción» de Corte. Hay que elegir para poder guardar. Sale en el PDF con su casilla marcada, y se guarda en su columna de la hoja de cálculo."]]},
  {v:"cs-v169",f:"14/12/2026",it:[[["adm","aud"],"📐 <b>La cabecera de Revisión de Moldes, cuadrada a lo ancho de la hoja.</b> El bloque de «Elaborado por / Formato / Versión» quedaba colgado en medio, con un tercio de la hoja vacío a su derecha, mientras los datos y la tabla sí iban de lado a lado. Ahora va alineado con el margen, como el resto de la hoja. Solo cambia Moldes."]]},
  {v:"cs-v168",f:"14/12/2026",it:[[["adm","aud"],"📐 <b>El encabezado de Revisión de Moldes, alineado como los demás.</b> Ahora el título del reporte va en la primera línea y «Departamento de Calidad Samitex» debajo, igual que en Corte, Telas, Avíos, Proceso y Segundas; venía al revés y encima repetía el título en una franja negra aparte. También se fue el «PÁG.: {{PAG}}», que salía con las llaves y todo. Solo cambia la hoja de Moldes."]]},
  {v:"cs-v167",f:"14/12/2026",it:[[["adm","aud"],"📐 <b>Revisión de Moldes ya tiene su formato.</b> El reporte sale con código propio, <b>SA-AC-PR-09.01</b>, en vez del «código por asignar» que venía saliendo. La hoja se firma a mano: lleva sitio de verdad para las tres firmas —auditor de calidad, responsable del molde y jefatura— con el nombre ya impreso debajo y el recordatorio de poner la fecha. El resultado va enmarcado, con sus casillas de aprobado y rechazado, y las observaciones llevan renglones. El V°B° que da la jefatura desde la app sigue saliendo impreso con su firma y su hora."],["adm","📄 Si Control de Documentos prefiere otro código, se cambia en un solo sitio: avísame y lo pongo."]]},
@@ -6807,6 +6811,34 @@ try{
   if(Array.isArray(FORMS.moldes))FORMS.moldes=FORMS.moldes.filter(s=>!(s&&s[0]==="firmas"));
 }catch(e){}
 
+/* ================= v170: construcción de molde o adaptaciones ================= */
+/* Karina: «que me aparezca un check botón para seleccionar si es construcción de molde o
+   Adaptaciones». Se usa el tipo de sección «op», el mismo par de botones que ya tiene Corte
+   para muestra/producción: la auditora toca uno y queda marcado. Va justo debajo de los datos
+   de la revisión, antes de los hallazgos.
+   El valor viaja solo a la hoja de cálculo —`cab` recoge las secciones «op» sin tocar nada—
+   y se pinta en el PDF con sus dos casillas. Es obligatorio, como el tipo de corte: si no,
+   la hoja sale con las dos casillas vacías y el documento no dice qué se revisó. */
+try{
+  if(Array.isArray(FORMS.moldes)&&!FORMS.moldes.some(s=>s&&s[0]==="op"&&s[2]==="tipom")){
+    const i=FORMS.moldes.findIndex(s=>s&&s[0]==="campos");
+    FORMS.moldes.splice(i<0?0:i+1,0,["op","Tipo de trabajo","tipom",["CONSTRUCCIÓN DE MOLDE","ADAPTACIONES"]]);
+  }
+}catch(e){}
+
+/* El botón lo rotula `title()`, que pone mayúscula a cada palabra: salía «Construcción De
+   Molde», con esa «De» que canta. El valor guardado no se toca —va así al PDF y a la hoja—,
+   solo se arregla lo que se lee en pantalla. */
+{const _rmT=renderMF;
+ renderMF=function(){
+   const x=_rmT.apply(this,arguments);
+   try{
+     const seg=$("mfBody")&&$("mfBody").querySelector('[data-op="tipom"]');
+     if(seg){const b=seg.querySelector('button[data-v="CONSTRUCCIÓN DE MOLDE"]');
+       if(b)b.textContent="Construcción de molde"}
+   }catch(e){}
+   return x}}
+
 /* ================= v167: el formato de Revisión de Moldes ================= */
 /* Karina: «ármame un formato que tú creas conveniente». El módulo nació sin código de
    documento y, desde la v166, sin firmas dentro de la app, así que la hoja se firma a
@@ -6865,6 +6897,13 @@ pdfMoldes=function(r,im){
   h+=qInf([[["REQUERIMIENTO:",c.req],["PRENDA:",c.prenda],["ARTÍCULO:",c.art]],
            [["CLIENTE:",c.cli],["FECHA:",dmy(c.fecha)],["AUDITOR:",r.aud]],
            [["RESPONSABLE DEL MOLDE:",c.resp]]]);
+  /* v170: construcción o adaptación, con sus casillas, igual que el tipo de corte en su hoja.
+     Se usa la misma casilla dibujada a mano que el resultado: la de `qBox` no se ve impresa. */
+  const caja=m=>`<span style="display:inline-block;width:3.4mm;height:3.4mm;border:1px solid #000;line-height:3.2mm;font-size:7pt;text-align:center;vertical-align:middle">${m?"X":"&nbsp;"}</span>`;
+  h+=`<table class="q-inf" style="margin-top:1mm"><tr>
+    <td class="q-k" style="width:14%">TIPO DE TRABAJO:</td>
+    <td class="q-b" style="width:30%">${caja(c.tipom==="CONSTRUCCIÓN DE MOLDE")} CONSTRUCCIÓN DE MOLDE</td>
+    <td class="q-b">${caja(c.tipom==="ADAPTACIONES")} ADAPTACIONES</td></tr></table>`;
   h+=`<table class="q-inf" style="margin-top:1mm"><tr>
     <td class="q-k" style="width:1%">INICIO:</td><td class="q-v" style="width:14%">${ini?new Date(ini).toTimeString().slice(0,5):"—"}</td>
     <td class="q-k" style="width:1%">FIN:</td><td class="q-v" style="width:14%">${fin?new Date(fin).toTimeString().slice(0,5):"—"}</td>
@@ -6878,7 +6917,6 @@ pdfMoldes=function(r,im){
   h+=`<div class="q-b" style="font-size:8pt;margin-top:3mm">OBSERVACIONES:</div><table class="q-nb" style="font-size:7.5pt;width:100%">${
     Array.from({length:4},(_,i)=>`<tr><td class="q-l" style="height:5.5mm;border:0;border-bottom:1px solid #999">${Q(obsArr(f.obs)[i]||"")}</td></tr>`).join("")}</table>`;
   /* el resultado, enmarcado y con casillas que se vean también en la hoja impresa */
-  const caja=m=>`<span style="display:inline-block;width:3.4mm;height:3.4mm;border:1px solid #000;line-height:3.2mm;font-size:7pt;text-align:center;vertical-align:middle">${m?"X":"&nbsp;"}</span>`;
   h+=`<table class="q-nb" style="margin-top:3mm;font-size:8pt;width:100%;table-layout:fixed"><tr>
     <td class="q-b" style="border:1px solid #000;height:7mm;text-align:center">MOLDE APROBADO ${caja(r.res==="APROBADO")}</td>
     <td class="q-b" style="border:1px solid #000;height:7mm;text-align:center">MOLDE RECHAZADO ${caja(r.res==="RECHAZADO")}</td>
