@@ -3321,7 +3321,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v161";
+const APP_VER="cs-v162";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3331,6 +3331,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v162",f:"14/12/2026",it:[["aud","✂ El «Nombre del material» del cronograma ahora se escribe también en la prenda: en Auditoría de Corte va al «Tipo de prenda» (la descripción sigue en su campo) y en Revisión de Moldes al campo «Prenda». Si ya habías escrito la prenda a mano, no se toca."]]},
  {v:"cs-v161",f:"14/12/2026",it:[["aud","✂ Si la prenda no se llena sola, ahora la app te dice por qué: o esa OF no está en el programa de costura, o está pero sin la prenda (y te enseña qué sí trae de esa OF). Además, al subir el programa de costura ya vale que la columna se llame «TIPO DE PRENDA» o «COLOR DE TELA»: antes solo valía el nombre exacto. Si te pasaba eso, vuelve a subir el programa de costura y se arregla."]]},
  {v:"cs-v160",f:"14/12/2026",it:[["aud","✂ En Auditoría de Corte y Revisión de Moldes ahora se llena todo lo que se pueda saber. Faltaba el requerimiento, que el plan sí traía. Y lo que el plan no tiene (prenda y color) se busca en el programa de costura por la OF del plan. Lo que tú ya escribiste no se toca, y la ficha verde te dice qué vino de cada sitio. El responsable del molde, el entalle, la composición, las tallas y el proveedor no están en ninguno de los dos: esos van a mano."]]},
  {v:"cs-v159",f:"14/12/2026",it:[["aud","📖 Ahora puedes tener varias hojas abiertas a la vez en todas las auditorías, no solo en Proceso, Corte y Segundas: también en Telas, Avíos, Primera Muestra y Revisión de Moldes. Tocas «＋ Nueva hoja» y deslizas de lado para pasar de una a otra. La hoja nueva ya trae el cliente (y el proveedor, o el responsable) de la anterior. Si tenías un borrador a medias en alguno de esos formatos, se convierte en tu primera hoja: no se pierde nada."]]},
@@ -6258,6 +6259,8 @@ const PLC_LAB={of:"OF",req:"Pedido",corte:"N° de corte",art:"Artículo",cli:"Cl
    La cantidad busca primero su propio campo y, si no está, el lote auditado. */
 /* v160: faltaba el requerimiento. En Revisión de Moldes es el dato de cabecera, y el plan
    lo trae («Pedido»), pero no estaba en esta lista, asi que se veia en la ficha y no se escribia. */
+/* v162: el nombre del material va a Prenda, pero lo hace plcMaterialAPrenda, que respeta
+   lo escrito a mano. Aquí «desc» se queda en su propio campo, que solo existe en Corte. */
 const PLC_FORM={req:["req"],cli:["cli"],of:["of"],art:["art"],desc:["desc"],color:["color"],prenda:["prenda"],
   tp:["tp"],ent:["ent"],comp:["comp"],tallas:["tallas"],prov:["prov"],resp:["resp"],cant:["cant","lote"]};
 const plcK=v=>prgN(v);
@@ -6650,7 +6653,7 @@ function plcPorQueFalta(x){try{
   if(!inp||String(inp.value||"").trim())return "";/* ya está puesta: nada que explicar */
   if(typeof progBuscar!=="function")return "";
   const y=progBuscar(x.of);
-  if(!y)return `⚠ La prenda sale del programa de costura, y la OF ${esc(x.of)} no está ahí. Si es una OF nueva, vuelve a subir el programa de costura.`;
+  if(!y)return `⚠ No pude llenar la prenda: el plan no trae el nombre del material de esta fila, y la OF ${esc(x.of)} tampoco está en el programa de costura. Si es una OF nueva, vuelve a subir el programa de costura.`;
   const tiene=Object.keys(PRG_NOM).filter(k=>{const v=y[k];return Array.isArray(v)?v.length:String(v==null?"":v).trim()}).map(k=>PRG_NOM[k]);
   return `⚠ El programa de costura tiene la OF ${esc(x.of)} pero sin la prenda. De esa OF trae: ${esc(tiene.join(", ")||"nada")}.`}
   catch(e){return ""}}
@@ -6660,5 +6663,24 @@ function plcPorQueFalta(x){try{
       if(box&&!/⚠/.test(box.innerHTML))box.insertAdjacentHTML("beforeend",`<div style="margin-top:4px">${m}</div>`)}}}
   catch(e){}
   return r}}
+
+/* ================= v162: el nombre del material va también a la prenda
+   Karina: «en prenda va ir lo que va en el pdf como nombre del material», en los dos
+   formatos. En Auditoría de Corte al «Tipo de prenda» (ahí la descripción tiene su propio
+   campo, que lo sigue teniendo) y en Revisión de Moldes al campo «Prenda». Solo si está
+   vacío: nunca pisa lo que escribió la auditora. */
+const PLC_MAT=["tp","prenda"];
+function plcMaterialAPrenda(x){if(!x||!S.mf)return [];
+  const mat=String(x.desc==null?"":x.desc).trim();if(!mat)return [];
+  const p=[];
+  PLC_MAT.forEach(d=>{const inp=document.querySelector(`#mfBody [data-c="${d}"]`);
+    if(!inp||inp.readOnly)return;
+    if(String(S.mf.c[d]||"").trim())return;/* ya tiene algo */
+    S.mf.c[d]=mat;inp.value=mat;inp.dispatchEvent(new Event("input",{bubbles:true}));p.push(d)});
+  return p}
+{const _pa3=plcAplicar;plcAplicar=function(el,campo){
+  /* antes que nada, para que el programa de costura no se le adelante */
+  try{if(el&&S.mf){const x=plcBuscar(el.value,campo);if(x)plcMaterialAPrenda(x)}}catch(e){}
+  return _pa3.apply(this,arguments)}}
 </script>
 </body></html>
