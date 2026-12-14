@@ -3319,7 +3319,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v155";
+const APP_VER="cs-v156";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3329,6 +3329,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v156",f:"14/12/2026",it:[["adm","✂ El plan de corte se sube en Excel o en PDF. El cronograma de corte sale del sistema en PDF, así que el botón ahora acepta los dos. Lee la tabla tal cual viene, con los nombres de columna que traiga el archivo: el de noviembre y el de diciembre no tienen las mismas columnas y los dos entran."],["aud","✂ En Auditoría de Corte y Revisión de Moldes, escribe la OF, el pedido o el artículo y sale la ficha del corte: cliente, cantidad, material, estatus del corte y sus fechas. El cliente, el artículo, el material y la cantidad se llenan solos; lo demás es para que lo veas."]]},
  {v:"cs-v155",f:"14/12/2026",it:[["adm","✂ Plan de corte. En Inicio, debajo del programa de costura, hay una tarjeta nueva para subir el Excel del plan de corte. Es un archivo aparte y se sube igual que el otro: subir uno no borra el otro."],["aud","✂ Auditoría de Corte y Revisión de Moldes se llenan solas. Escribe la OF, el requerimiento, el N° de corte o el artículo —cualquiera de los cuatro, el que tengas a mano— y la app trae del plan de corte lo que sepa: cliente, prenda, color, tipo de prenda, entalle, composición, tallas, proveedor y responsable del molde. Sale una ficha verde con todo lo que encontró. Lo que ya había traído el programa de costura no se toca."]]},
  {v:"cs-v154",f:"14/12/2026",it:[["todos","🔢 El «Lote auditado» también lo manda el Excel. Al escribir o cambiar la OF se pone la cantidad de esa OF, igual que la «Cant. total» y el cliente. Si cambia un número que habías escrito tú, te lo dice debajo de la tarjeta del programa: «Lote auditado decía 80 y ahora dice 500». Si auditaste otra cantidad, lo vuelves a escribir encima y se queda."]]},
  {v:"cs-v153",f:"14/12/2026",it:[["adm","🏷 Revisar los clientes de los reportes ya enviados. En Reportes hay un botón nuevo, «Revisar clientes contra el programa». Compara el cliente de cada reporte con el que dice el programa de costura para esa OF y te muestra los que no cuadran, con la fecha, la OF y la auditora. Marcas los que quieras y los corrige de una vez: rehace el PDF y lo vuelve a guardar. El V°B°, las firmas y las fotos se mantienen. Los de Auditoría Final se listan aparte, esos se corrigen a mano."]]},
@@ -6241,9 +6242,15 @@ const PLC_COL={
   fecha:["FECHA","FECHADECORTE","FECHACORTE","FECHAPROGRAMADA"]};
 /* campos por los que se puede buscar: se escribe cualquiera de ellos y aparece la ficha */
 const PLC_LLAVE=["of","req","corte","art"];
-const PLC_LAB={of:"OF",req:"Requerimiento",corte:"N° de corte",art:"Artículo",cli:"Cliente",
-  color:"Color",prenda:"Prenda",desc:"Descripción",tp:"Tipo de prenda",ent:"Entalle",
-  comp:"Composición",tallas:"Tallas",prov:"Proveedor",resp:"Responsable",cant:"Cantidad",fecha:"Fecha"};
+const PLC_LAB={of:"OF",req:"Pedido",corte:"N° de corte",art:"Artículo",cli:"Cliente",
+  color:"Color",prenda:"Prenda",desc:"Nombre del material",tp:"Tipo de prenda",ent:"Entalle",
+  comp:"Composición",tallas:"Tallas",prov:"Proveedor",resp:"Responsable",cant:"Cantidad por OF",fecha:"Fecha",
+  est:"Estatus de corte",fIni:"Inicio de corte prog.",fFin:"Fin de corte prog.",
+  fReal:"Inicio de corte",fCos:"Inicio de costura prog.",sem:"Semáforo vs costura"};
+/* v156: solo estos se escriben en el formato; el resto se ve en la ficha, como información.
+   La cantidad busca primero su propio campo y, si no está, el lote auditado. */
+const PLC_FORM={cli:["cli"],of:["of"],art:["art"],desc:["desc"],color:["color"],prenda:["prenda"],
+  tp:["tp"],ent:["ent"],comp:["comp"],tallas:["tallas"],prov:["prov"],resp:["resp"],cant:["cant","lote"]};
 const plcK=v=>prgN(v);
 /* lee el Excel. Devuelve también las cabeceras que encontró, para poder diagnosticar. */
 function plcParse(wb){const filas=[],hojas=[],vistas=[];
@@ -6282,8 +6289,10 @@ function plcBuscar(valor,campo){const ix=plcIndex();if(!ix)return null;
   const ks=campo?[campo]:PLC_LLAVE;
   for(const k of ks){const kk=k==="of"?prgKey(v):plcK(v);if(kk&&ix[k]&&ix[k][kk])return{...ix[k][kk],_por:k}}
   return null}
-function plcFichaHtml(x){const p=Object.keys(PLC_LAB).filter(k=>x[k]&&k!==x._por).map(k=>`${PLC_LAB[k]}: ${x[k]}`);
-  return`<div style="font-size:12.5px;line-height:1.45">✂ <b>Plan de corte</b> · ${esc(PLC_LAB[x._por]||"")} ${esc(x[x._por]||"")}<br>${esc(p.join(" · "))}</div>`}
+/* v156: si el archivo traía sus propios nombres de columna, se usan esos */
+function plcNom(k){const L=PROG&&PROG.corte&&PROG.corte.lab;return (L&&L[k])||PLC_LAB[k]||k}
+function plcFichaHtml(x){const p=Object.keys(x).filter(k=>k!=="_por"&&k!==x._por&&x[k]).map(k=>`${plcNom(k)}: ${x[k]}`);
+  return`<div style="font-size:12.5px;line-height:1.45">✂ <b>Plan de corte</b> · ${esc(plcNom(x._por))} ${esc(x[x._por]||"")}<br>${esc(p.join(" · "))}</div>`}
 /* ---- llenar el formato con lo que diga el plan ---- */
 /* el plan de corte no pisa lo que ya trajo el programa de costura: solo pone lo que falta */
 let PLC_BUSY=false;
@@ -6299,13 +6308,15 @@ function plcAplicar(el,campo){
   if(!S.mf)return;
   const F=S.mf,cam=[];let n=0;
   PLC_BUSY=true;
-  try{for(const k in x){if(k==="_por"||k===x._por)continue;
-    const inp=document.querySelector(`#mfBody [data-c="${k}"]`);if(!inp||inp.readOnly)continue;
-    const cur=String(F.c[k]||"").trim(),nue=String(x[k]).trim();
+  try{for(const k in x){if(k==="_por"||k===x._por||!PLC_FORM[k])continue;
+    let inp=null;for(const d of PLC_FORM[k]){inp=document.querySelector(`#mfBody [data-c="${d}"]`);if(inp)break}
+    if(!inp||inp.readOnly)continue;
+    const dk=inp.dataset.c;/* la clave real del formato, que puede no llamarse igual */
+    const cur=String(F.c[dk]||"").trim(),nue=String(x[k]).trim();
     if(cur&&cur.toUpperCase()===nue.toUpperCase())continue;
-    if(cur&&typeof prgPuesto==="function"&&prgPuesto(F,k,cur))continue;/* lo trajo el programa de costura: manda él */
+    if(cur&&typeof prgPuesto==="function"&&prgPuesto(F,dk,cur))continue;/* lo trajo el programa de costura: manda él */
     if(cur)cam.push([k,cur,nue]);
-    F.c[k]=nue;inp.value=nue;
+    F.c[dk]=nue;inp.value=nue;
     inp.dispatchEvent(new Event("input",{bubbles:true}));
     inp.dispatchEvent(new Event("change",{bubbles:true}));n++}}
   finally{PLC_BUSY=false}
@@ -6332,7 +6343,7 @@ async function plcSubir(file){const st=$("plcSt");st.textContent="Leyendo el Exc
     const d=plcParse(wb);
     if(!d.filas.length){st.innerHTML="No encontré en ninguna hoja una columna de búsqueda (OF, Requerimiento, N° de corte o Artículo) junto a datos que llenar."+(d.vistas.length?`<br>Las cabeceras que vi fueron: ${esc(d.vistas.join(" · "))}`:"");return}
     const base=PROG&&PROG.of?PROG:{of:{},sin:{}};
-    const corte={v:Date.now(),nombre:file.name,por:(S.me&&S.me.nombre)||"",filas:d.filas,cols:d.cols};
+    const corte={v:Date.now(),nombre:file.name,por:(S.me&&S.me.nombre)||"",filas:d.filas,cols:d.cols,lab:d.lab||null};
     const json=JSON.stringify({...base,corte});
     if(json.length>45000){st.textContent=`El plan tiene ${d.filas.length} filas y no cabe junto al programa de costura (${fmt(json.length)} caracteres, el tope seguro son 45 000). Súbelo con menos columnas o avísame para guardarlo aparte.`;return}
     st.textContent=`Subiendo ${d.filas.length} filas…`;
@@ -6341,7 +6352,7 @@ async function plcSubir(file){const st=$("plcSt");st.textContent="Leyendo el Exc
     PRG_T=0;await progCargar(true);
     if(!PROG||!PROG.corte||!PROG.corte.filas){st.textContent="El servidor guardó el archivo pero no devolvió el plan de corte. Avísame: hay que guardarlo aparte y eso sí necesita tocar el servidor.";return}
     PLC_IX=null;st.textContent="";progCardRender();
-    okSubido(false,"Plan de corte actualizado",`${d.filas.length} filas cargadas · hojas: ${d.hojas.join(", ")}. Datos que trae: ${d.cols.map(k=>PLC_LAB[k]||k).join(", ")}. Desde ahora, al escribir la OF, el requerimiento, el N° de corte o el artículo en Auditoría de Corte o en Revisión de Moldes, se llenan solos.`)}
+    okSubido(false,"Plan de corte actualizado",`${d.filas.length} filas cargadas · hojas: ${d.hojas.join(", ")}. Datos que trae: ${d.cols.map(k=>(d.lab&&d.lab[k])||PLC_LAB[k]||k).join(", ")}. Desde ahora, al escribir la OF, el requerimiento, el N° de corte o el artículo en Auditoría de Corte o en Revisión de Moldes, se llenan solos.`)}
   catch(x){st.textContent="No se pudo leer el archivo: "+(x&&x.message||x)}}
 /* tarjeta en Inicio, debajo de la del programa de costura */
 function plcCardRender(){if(S.tab!=="home")return;let c=$("plcCard");
@@ -6350,9 +6361,9 @@ function plcCardRender(){if(S.tab!=="home")return;let c=$("plcCard");
   if(!c){c=document.createElement("div");c.className="card";c.id="plcCard";anc.insertAdjacentElement("afterend",c)}
   const p=PROG&&PROG.corte,n=p&&p.filas?p.filas.length:0;
   c.innerHTML=`<div class="hd"><h3>✂ Plan de corte</h3><span class="sub">${p&&p.v?"Actualizado "+dt(p.v):"Sin cargar"}</span></div>
-   <p class="sub">${p&&p.v?`${esc(p.nombre||"")} · <b>${fmt(n)}</b> filas${p.por?" · subido por "+esc(title(p.por)):""}${p.cols&&p.cols.length?`<br>Trae: ${esc(p.cols.map(k=>PLC_LAB[k]||k).join(", "))}`:""}`:"Sube el Excel del plan de corte: en Auditoría de Corte y en Revisión de Moldes, al escribir la OF, el requerimiento, el N° de corte o el artículo, se llenarán solos los datos que tenga el plan."}</p>
-   <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn sm" id="plcUp">⬆ Subir Excel</button></div>
-   <input type="file" id="plcFile" accept=".xlsx,.xls,.xlsm" hidden><p class="sub" id="plcSt" style="margin:6px 0 0"></p>`;
+   <p class="sub">${p&&p.v?`${esc(p.nombre||"")} · <b>${fmt(n)}</b> filas${p.por?" · subido por "+esc(title(p.por)):""}${p.cols&&p.cols.length?`<br>Trae: ${esc(p.cols.map(plcNom).join(", "))}`:""}`:"Sube el Excel del plan de corte: en Auditoría de Corte y en Revisión de Moldes, al escribir la OF, el requerimiento, el N° de corte o el artículo, se llenarán solos los datos que tenga el plan."}</p>
+   <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn sm" id="plcUp">⬆ Subir Excel o PDF</button></div>
+   <input type="file" id="plcFile" accept=".xlsx,.xls,.xlsm,.pdf" hidden><p class="sub" id="plcSt" style="margin:6px 0 0"></p>`;
   $("plcUp").onclick=()=>$("plcFile").click();
   $("plcFile").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)plcSubir(f)}}
 {const _rh5=renderHome;renderHome=function(){const x=_rh5.apply(this,arguments);try{plcCardRender()}catch(e){}return x}}
@@ -6365,5 +6376,106 @@ function plcCardRender(){if(S.tab!=="home")return;let c=$("plcCard");
     if(fn==="adminGuardarPrograma"){try{a[0]=JSON.stringify({...JSON.parse(a[0]),corte:guardado})}catch(e){}}
     return _adm(fn,...a)};
   try{return await _ps.apply(this,arguments)}finally{window.admin=_adm}}}
+/* ================= v156: el plan de corte también se puede subir en PDF
+   El cronograma de corte sale del sistema en PDF, no en Excel. La tabla es muy regular:
+   una fila de cabeceras y debajo las filas, con celdas que a veces ocupan dos renglones
+   (el cliente largo). Se lee con pdf.js, igual que el Excel se lee con SheetJS. */
+function pdfjsCargar(){return window.pdfjsLib?Promise.resolve():new Promise((ok,no)=>{
+  const s=document.createElement("script");
+  s.src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
+  s.onload=()=>{try{window.pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"}catch(e){}ok()};
+  s.onerror=no;document.head.appendChild(s)})}
+/* Cada columna se reconoce por el nombre de su cabecera, no por su posición: el cronograma
+   de noviembre y el de diciembre no traen las mismas columnas, y así los dos entran.
+   Se prueban en orden y cada campo se usa una sola vez; las fechas van cayendo en su turno. */
+const PLC_PDF_REGLA=[[/PEDIDO/,"req"],[/CLIENTE/,"cli"],[/CANTIDAD/,"cant"],[/ARTICULO/,"art"],
+  [/MATERIAL/,"desc"],[/ESTATUS/,"est"],[/SEMAFORO/,"sem"],[/OBSERVA/,"obsv"],[/^OF/,"of"],
+  [/FIN/,"fFin"],[/COSTURA/,"fCos"],[/INICIO|FECHA/,"fIni"],[/INICIO|FECHA/,"fReal"]];
+const PLC_PDF_NEC=["req","of","art"];/* sin estas tres no es el cronograma */
+/* saca las palabras con su posición, página por página */
+async function plcPdfTextos(buf){await pdfjsCargar();
+  const doc=await pdfjsLib.getDocument({data:buf}).promise,pgs=[];
+  for(let p=1;p<=doc.numPages;p++){const pg=await doc.getPage(p),tc=await pg.getTextContent();
+    const it=[];tc.items.forEach(i=>{const t=String(i.str||"").trim();if(!t)return;
+      it.push({x:i.transform[4],y:i.transform[5],t})});
+    pgs.push(it)}
+  return pgs}
+/* agrupa en renglones por la altura */
+function plcRenglones(items){const m=new Map();
+  items.forEach(i=>{const k=Math.round(i.y);let g=null;
+    for(const kk of m.keys())if(Math.abs(kk-k)<=2){g=kk;break}
+    if(g==null){g=k;m.set(g,[])}m.get(g).push(i)});
+  return [...m.entries()].sort((a,b)=>b[0]-a[0]).map(([y,v])=>({y,c:v.sort((a,b)=>a.x-b.x)}))}
+function plcPdfParse(pgs){const filas=[],hojas=[],vistas=[];let anclas=null,LAB={};
+  pgs.forEach((items,pi)=>{
+    const R=plcRenglones(items);
+    /* la cabecera es el renglón que trae Pedido, OF y Artículo */
+    let hi=-1;
+    for(let i=0;i<Math.min(12,R.length);i++){const N=R[i].c.map(c=>prgN(c.t));
+      if(N.includes("PEDIDO")&&N.includes("OF")&&N.includes("ARTICULO")){hi=i;break}}
+    if(hi<0){if(vistas.length<3&&R[0])vistas.push(`pág. ${pi+1}: ${R.slice(0,4).map(r=>r.c.map(c=>c.t).join(" ")).join(" / ").slice(0,160)}`);return}
+    /* La cabecera puede ocupar tres renglones (Cantidad / por OF · Inicio de corte / prog.).
+       Se juntan por la columna en la que caen, de arriba abajo. */
+    const cab=[];[hi-1,hi,hi+1].forEach(i=>{if(!R[i])return;R[i].c.forEach(c=>{
+      if(!String(c.t).trim())return;
+      const a=cab.find(z=>Math.abs(z.x-c.x)<26);
+      if(a){a.p.push([R[i].y,c.t]);a.x=Math.min(a.x,c.x)}else cab.push({x:c.x,p:[[R[i].y,c.t]]})})});
+    cab.forEach(a=>{a.p.sort((u,v)=>v[0]-u[0]);a.lab=a.p.map(z=>z[1]).join(" ");a.t=prgN(a.lab)});
+    cab.sort((a,b)=>a.x-b.x);
+    /* cada cabecera coge el primer campo libre cuya regla encaje */
+    const usados={},lab={};
+    cab.forEach(a=>{for(const [re,k] of PLC_PDF_REGLA){
+      if(usados[k]||!re.test(a.t))continue;usados[k]=1;a.k=k;lab[k]=a.lab;break}});
+    const falta=PLC_PDF_NEC.filter(k=>!usados[k]);
+    if(falta.length){if(vistas.length<3)vistas.push(`pág. ${pi+1}: falta ${falta.map(k=>PLC_LAB[k]||k).join(" y ")} · columnas: ${cab.map(c=>c.lab).join(" | ").slice(0,170)}`);return}
+    anclas=cab;LAB=Object.assign(LAB,lab);
+    /* la frontera entre dos columnas va a mitad de camino: el texto va centrado y uno largo
+       empieza más a la izquierda que su propia cabecera */
+    const col=x=>{let j=0;
+      for(let i=1;i<anclas.length;i++)if(x>=(anclas[i-1].x+anclas[i].x)/2)j=i;return j};
+    const kOf=anclas.findIndex(a=>a.k==="of"),kArt=anclas.findIndex(a=>a.k==="art");
+    /* Las celdas van centradas en vertical: un cliente de dos renglones deja uno ENCIMA de
+       su propia fila y otro DEBAJO. Por eso cada renglón suelto se asigna a la fila más
+       cercana y al final se unen en orden de lectura, de arriba abajo. */
+    const fil=[],sueltos=[];
+    for(let i=hi+2;i<R.length;i++){const r=R[i];
+      const cel={};r.c.forEach(c=>{const j=col(c.x);cel[j]=(cel[j]?cel[j]+" ":"")+c.t});
+      const txt=Object.values(cel).join("");
+      if(!txt||/^P[ÁA]GINA/i.test(txt))continue;
+      if(cel[kOf]||cel[kArt])fil.push({y:r.y,tr:[{y:r.y,cel}]});else sueltos.push({y:r.y,cel})}
+    sueltos.forEach(s=>{let mej=null,d=1e9;
+      fil.forEach(f=>{const dd=Math.abs(f.y-s.y);if(dd<d){d=dd;mej=f}});
+      if(mej&&d<22)mej.tr.push(s)});
+    let n=0;
+    fil.forEach(F=>{F.tr.sort((a,b)=>b.y-a.y);
+      const f={};F.tr.forEach(t=>{for(const j in t.cel){const k=anclas[j]&&anclas[j].k;if(!k)continue;
+        const v=String(t.cel[j]).trim();if(!v||v==="-")continue;
+        f[k]=f[k]?f[k]+" "+v:v}});
+      if(f.of&&!/\d{4}/.test(f.of))delete f.of;/* «SIN OF» no es una OF */
+      if(f.cant)f.cant=f.cant.replace(/,/g,"");
+      if(!PLC_LLAVE.some(k=>f[k]))return;
+      filas.push(f);n++});
+    hojas.push(`página ${pi+1} (${n})`)});
+  const cols=Object.keys(LAB).filter(k=>filas.some(f=>f[k]));
+  return{filas,hojas,vistas,cols,lab:LAB}}
+/* el mismo botón acepta Excel o PDF */
+{const _ps2=plcSubir;plcSubir=async function(file){
+  if(!/\.pdf$/i.test(file&&file.name||""))return _ps2.apply(this,arguments);
+  const st=$("plcSt");st.textContent="Leyendo el PDF…";
+  try{const pgs=await plcPdfTextos(await file.arrayBuffer());
+    const d=plcPdfParse(pgs);
+    if(!d.filas.length){st.innerHTML="No reconocí la tabla del cronograma (espero las columnas Pedido, Cliente, OF, Cantidad por OF, Artículo, Nombre del material, Estatus de corte y las fechas)."+(d.vistas.length?`<br>Lo que vi: ${esc(d.vistas.join(" · "))}`:"");return}
+    const base=PROG&&PROG.of?PROG:{of:{},sin:{}};
+    const corte={v:Date.now(),nombre:file.name,por:(S.me&&S.me.nombre)||"",filas:d.filas,cols:d.cols,lab:d.lab||null};
+    const json=JSON.stringify({...base,corte});
+    if(json.length>45000){st.textContent=`El cronograma tiene ${d.filas.length} filas y no cabe junto al programa de costura (${fmt(json.length)} caracteres, el tope seguro son 45 000). Avísame para guardarlo aparte.`;return}
+    st.textContent=`Subiendo ${d.filas.length} filas…`;
+    const r=await admin("adminGuardarPrograma",json,file.name);
+    if(!r.ok){st.textContent=r.msg||"No se pudo guardar.";return}
+    PRG_T=0;await progCargar(true);
+    if(!PROG||!PROG.corte||!PROG.corte.filas){st.textContent="El servidor guardó el archivo pero no devolvió el plan de corte. Avísame: hay que guardarlo aparte y eso sí necesita tocar el servidor.";return}
+    PLC_IX=null;st.textContent="";progCardRender();
+    okSubido(false,"Plan de corte actualizado",`${d.filas.length} cortes cargados · ${d.hojas.join(", ")}. Desde ahora, al escribir la OF, el pedido o el artículo en Auditoría de Corte o en Revisión de Moldes, se llenan solos el cliente, el artículo y el material, y se ve el estatus del corte con sus fechas.`)}
+  catch(x){st.textContent="No se pudo leer el PDF: "+(x&&x.message||x)}}}
 </script>
 </body></html>
