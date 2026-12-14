@@ -3319,7 +3319,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v154";
+const APP_VER="cs-v155";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3329,6 +3329,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v155",f:"14/12/2026",it:[["adm","✂ Plan de corte. En Inicio, debajo del programa de costura, hay una tarjeta nueva para subir el Excel del plan de corte. Es un archivo aparte y se sube igual que el otro: subir uno no borra el otro."],["aud","✂ Auditoría de Corte y Revisión de Moldes se llenan solas. Escribe la OF, el requerimiento, el N° de corte o el artículo —cualquiera de los cuatro, el que tengas a mano— y la app trae del plan de corte lo que sepa: cliente, prenda, color, tipo de prenda, entalle, composición, tallas, proveedor y responsable del molde. Sale una ficha verde con todo lo que encontró. Lo que ya había traído el programa de costura no se toca."]]},
  {v:"cs-v154",f:"14/12/2026",it:[["todos","🔢 El «Lote auditado» también lo manda el Excel. Al escribir o cambiar la OF se pone la cantidad de esa OF, igual que la «Cant. total» y el cliente. Si cambia un número que habías escrito tú, te lo dice debajo de la tarjeta del programa: «Lote auditado decía 80 y ahora dice 500». Si auditaste otra cantidad, lo vuelves a escribir encima y se queda."]]},
  {v:"cs-v153",f:"14/12/2026",it:[["adm","🏷 Revisar los clientes de los reportes ya enviados. En Reportes hay un botón nuevo, «Revisar clientes contra el programa». Compara el cliente de cada reporte con el que dice el programa de costura para esa OF y te muestra los que no cuadran, con la fecha, la OF y la auditora. Marcas los que quieras y los corrige de una vez: rehace el PDF y lo vuelve a guardar. El V°B°, las firmas y las fotos se mantienen. Los de Auditoría Final se listan aparte, esos se corrigen a mano."]]},
  {v:"cs-v152",f:"14/12/2026",it:[["todos","🏷 El cliente lo manda el programa de costura. Escribes la OF y el cliente se pone el que diga el Excel, siempre, aunque el campo ya tuviera otro. Si cambia algo que estaba escrito, te lo dice debajo de la tarjeta del programa: «Cliente decía X y ahora dice Y». Y si en el Excel el cliente sale como «MARCA», se pone JOHN HOLDEN."],["todos","🔢 La cantidad también se pone al día. «Cant. total» pasa a ser la de la OF cada vez que escribes o cambias la OF, en todos los formatos. El «Lote auditado» no se toca: ese lo decides tú, y solo se rellena si está vacío o si lo había puesto el propio programa."]]},
@@ -6217,5 +6218,152 @@ function pcAbrir(L,AF){pcCerrar();
       pcAbrir(pcMal(false),pcMal(true))}
     catch(e){toast("No se pudo revisar: "+String(e&&e.message||e))}
     finally{b.disabled=false;b.textContent="🏷 Revisar clientes contra el programa"}}})();
+/* ================= v155: plan de corte, para Auditoría de Corte y Revisión de Moldes
+   Funciona igual que el programa de costura: el Excel se lee aquí en la app, no en el
+   servidor. Se guarda dentro del mismo sitio que el programa (clave «corte»), así no hace
+   falta tocar el código del servidor. Si el servidor no se lo guardara, la subida lo dice. */
+const PLC_COL={
+  of:["OF","OFF","ORDENDEFABRICACION","ORDENFABRICACION","ORDEN","NROOF","NOF"],
+  req:["REQUERIMIENTO","REQ","NROREQUERIMIENTO","NREQ","REQUERIMIENTOS"],
+  corte:["NROCORTE","NCORTE","NUMERODECORTE","NUMEROCORTE","CORTE","ORDENDECORTE"],
+  art:["ARTICULO","ART","CODIGOARTICULO","CODART"],
+  cli:["CLIENTE","MARCA","RAZONSOCIAL"],
+  color:["COLOR","COLORES"],
+  prenda:["PRENDA","MODELO","RUBRO","TIPODEPRENDA","TIPOPRENDA"],
+  desc:["DESCRIPCION","DETALLE"],
+  tp:["TIPO","TIPODEPRENDA","TIPOPRENDA","TIPODESACO"],
+  ent:["ENTALLE","FIT","SILUETA"],
+  comp:["COMPOSICION","TELA","COMPOSICIONTELA","MATERIAL"],
+  tallas:["TALLAS","TALLA","CURVA","CURVADETALLAS","RANGODETALLAS"],
+  prov:["PROVEEDOR","TALLER","SERVICIO","PROVEEDORDETELA"],
+  resp:["RESPONSABLE","PATRONISTA","RESPONSABLEDELMOLDE","DISENADOR"],
+  cant:["CANTIDAD","CANT","TOTAL","PRENDAS","CANTPEDIDO","CANTIDADPRENDAS"],
+  fecha:["FECHA","FECHADECORTE","FECHACORTE","FECHAPROGRAMADA"]};
+/* campos por los que se puede buscar: se escribe cualquiera de ellos y aparece la ficha */
+const PLC_LLAVE=["of","req","corte","art"];
+const PLC_LAB={of:"OF",req:"Requerimiento",corte:"N° de corte",art:"Artículo",cli:"Cliente",
+  color:"Color",prenda:"Prenda",desc:"Descripción",tp:"Tipo de prenda",ent:"Entalle",
+  comp:"Composición",tallas:"Tallas",prov:"Proveedor",resp:"Responsable",cant:"Cantidad",fecha:"Fecha"};
+const plcK=v=>prgN(v);
+/* lee el Excel. Devuelve también las cabeceras que encontró, para poder diagnosticar. */
+function plcParse(wb){const filas=[],hojas=[],vistas=[];
+  for(const nom of wb.SheetNames){
+    const R=XLSX.utils.sheet_to_json(wb.Sheets[nom],{header:1,raw:true,defval:null});
+    let h=-1,M={};
+    for(let i=0;i<Math.min(20,R.length);i++){const N=(R[i]||[]).map(prgN).filter(Boolean);
+      if(!N.length)continue;
+      const m={};for(const k in PLC_COL){const j=(R[i]||[]).map(prgN).findIndex(x=>PLC_COL[k].includes(x));if(j>=0)m[k]=j}
+      /* vale la hoja si tiene al menos un campo de búsqueda y un dato que aportar */
+      const tieneLlave=PLC_LLAVE.some(k=>m[k]!=null);
+      const tieneDato=Object.keys(m).some(k=>!PLC_LLAVE.includes(k));
+      if(tieneLlave&&tieneDato){h=i;M=m;break}
+      if(N.length>2&&vistas.length<3)vistas.push(nom+": "+N.slice(0,12).join(" | "))}
+    if(h<0)continue;
+    let n=0;
+    for(let i=h+1;i<R.length;i++){const r=R[i]||[];
+      const g=c=>M[c]==null||r[M[c]]==null?"":String(r[M[c]] instanceof Date?dmy(fISO(r[M[c]])):r[M[c]]).trim();
+      const x={};for(const k in M){const v=g(k);if(v&&v!=="#REF!"&&v!=="0")x[k]=v}
+      if(!PLC_LLAVE.some(k=>x[k]))continue;
+      filas.push(x);n++}
+    hojas.push(`${nom} (${n})`)}
+  return{filas,hojas,vistas,cols:Object.keys(PLC_COL).filter(k=>filas.some(f=>f[k]))}}
+const fISO=d=>{try{return new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)}catch(e){return""}};
+/* índice en memoria: por cada campo de búsqueda, su valor normalizado */
+let PLC_IX=null,PLC_IXV=0;
+function plcIndex(){const P=PROG&&PROG.corte;if(!P||!P.filas)return PLC_IX=null;
+  if(PLC_IX&&PLC_IXV===(P.v||0))return PLC_IX;
+  const ix={};PLC_LLAVE.forEach(k=>ix[k]={});
+  P.filas.forEach(f=>PLC_LLAVE.forEach(k=>{if(!f[k])return;
+    const kk=k==="of"?prgKey(f[k]):plcK(f[k]);if(kk&&!ix[k][kk])ix[k][kk]=f}));
+  PLC_IXV=P.v||0;return PLC_IX=ix}
+/* busca por un campo concreto, o por todos si no se dice cuál */
+function plcBuscar(valor,campo){const ix=plcIndex();if(!ix)return null;
+  const v=String(valor==null?"":valor).trim();if(v.length<3)return null;
+  const ks=campo?[campo]:PLC_LLAVE;
+  for(const k of ks){const kk=k==="of"?prgKey(v):plcK(v);if(kk&&ix[k]&&ix[k][kk])return{...ix[k][kk],_por:k}}
+  return null}
+function plcFichaHtml(x){const p=Object.keys(PLC_LAB).filter(k=>x[k]&&k!==x._por).map(k=>`${PLC_LAB[k]}: ${x[k]}`);
+  return`<div style="font-size:12.5px;line-height:1.45">✂ <b>Plan de corte</b> · ${esc(PLC_LAB[x._por]||"")} ${esc(x[x._por]||"")}<br>${esc(p.join(" · "))}</div>`}
+/* ---- llenar el formato con lo que diga el plan ---- */
+/* el plan de corte no pisa lo que ya trajo el programa de costura: solo pone lo que falta */
+let PLC_BUSY=false;
+function plcAplicar(el,campo){
+  if(PLC_BUSY)return;
+  const host=el.closest("label")||el.parentElement;
+  let box=host.parentElement.querySelector(":scope > .plcInfo");
+  const x=plcBuscar(el.value,campo);
+  if(!x){if(box)box.remove();return}
+  if(!box){box=document.createElement("div");box.className="plcInfo note";
+    box.style.cssText="grid-column:1/-1;margin:2px 0 4px";host.insertAdjacentElement("afterend",box)}
+  box.innerHTML=plcFichaHtml(x);
+  if(!S.mf)return;
+  const F=S.mf,cam=[];let n=0;
+  PLC_BUSY=true;
+  try{for(const k in x){if(k==="_por"||k===x._por)continue;
+    const inp=document.querySelector(`#mfBody [data-c="${k}"]`);if(!inp||inp.readOnly)continue;
+    const cur=String(F.c[k]||"").trim(),nue=String(x[k]).trim();
+    if(cur&&cur.toUpperCase()===nue.toUpperCase())continue;
+    if(cur&&typeof prgPuesto==="function"&&prgPuesto(F,k,cur))continue;/* lo trajo el programa de costura: manda él */
+    if(cur)cam.push([k,cur,nue]);
+    F.c[k]=nue;inp.value=nue;
+    inp.dispatchEvent(new Event("input",{bubbles:true}));
+    inp.dispatchEvent(new Event("change",{bubbles:true}));n++}}
+  finally{PLC_BUSY=false}
+  if(cam.length)box.innerHTML+=`<div style="font-size:12.5px;line-height:1.45;margin-top:4px;font-weight:600">✏ Puesto al día con el plan de corte: ${cam.map(([k,c,p])=>`${esc(PLC_LAB[k]||k)} decía «${esc(c)}» y ahora dice «${esc(p)}»`).join(" · ")}.</div>`;
+  if(n){saveMF();try{libBarRender()}catch(e){}try{mfFixUpd()}catch(e){}
+    toast(`Datos cargados del plan de corte (${n})`)}}
+/* se dispara al escribir en los campos de búsqueda de Corte y de Revisión de Moldes */
+{let T=null;const MODS=["corte","moldes"];
+ document.addEventListener("input",e=>{const t=e.target;
+  if(!t||!t.dataset||!t.closest||!t.closest("#mfBody"))return;
+  if(!S.mf||!MODS.includes(S.mf.mod))return;
+  const c=t.dataset.c;if(!c||!PLC_LLAVE.includes(c))return;
+  clearTimeout(T);T=setTimeout(()=>{try{plcAplicar(t,c)}catch(x){}},420)},true)}
+/* en Moldes se busca con cualquiera de los campos que esté lleno, no solo con uno */
+{const _rm=renderMF;renderMF=function(){const r=_rm.apply(this,arguments);
+  try{if(S.mf&&["corte","moldes"].includes(S.mf.mod))setTimeout(()=>{
+    for(const k of PLC_LLAVE){const inp=document.querySelector(`#mfBody [data-c="${k}"]`);
+      if(inp&&String(inp.value||"").trim().length>=3){plcAplicar(inp,k);break}}},60)}catch(e){}
+  return r}}
+/* ---- subir el Excel (solo administradoras) ---- */
+async function plcSubir(file){const st=$("plcSt");st.textContent="Leyendo el Excel…";
+  try{await xlsxCargar();
+    const wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:true});
+    const d=plcParse(wb);
+    if(!d.filas.length){st.innerHTML="No encontré en ninguna hoja una columna de búsqueda (OF, Requerimiento, N° de corte o Artículo) junto a datos que llenar."+(d.vistas.length?`<br>Las cabeceras que vi fueron: ${esc(d.vistas.join(" · "))}`:"");return}
+    const base=PROG&&PROG.of?PROG:{of:{},sin:{}};
+    const corte={v:Date.now(),nombre:file.name,por:(S.me&&S.me.nombre)||"",filas:d.filas,cols:d.cols};
+    const json=JSON.stringify({...base,corte});
+    if(json.length>45000){st.textContent=`El plan tiene ${d.filas.length} filas y no cabe junto al programa de costura (${fmt(json.length)} caracteres, el tope seguro son 45 000). Súbelo con menos columnas o avísame para guardarlo aparte.`;return}
+    st.textContent=`Subiendo ${d.filas.length} filas…`;
+    const r=await admin("adminGuardarPrograma",json,file.name);
+    if(!r.ok){st.textContent=r.msg||"No se pudo guardar.";return}
+    PRG_T=0;await progCargar(true);
+    if(!PROG||!PROG.corte||!PROG.corte.filas){st.textContent="El servidor guardó el archivo pero no devolvió el plan de corte. Avísame: hay que guardarlo aparte y eso sí necesita tocar el servidor.";return}
+    PLC_IX=null;st.textContent="";progCardRender();
+    okSubido(false,"Plan de corte actualizado",`${d.filas.length} filas cargadas · hojas: ${d.hojas.join(", ")}. Datos que trae: ${d.cols.map(k=>PLC_LAB[k]||k).join(", ")}. Desde ahora, al escribir la OF, el requerimiento, el N° de corte o el artículo en Auditoría de Corte o en Revisión de Moldes, se llenan solos.`)}
+  catch(x){st.textContent="No se pudo leer el archivo: "+(x&&x.message||x)}}
+/* tarjeta en Inicio, debajo de la del programa de costura */
+function plcCardRender(){if(S.tab!=="home")return;let c=$("plcCard");
+  if(!S.admin||S.prueba){if(c)c.remove();return}
+  const anc=$("prgCard");if(!anc)return;
+  if(!c){c=document.createElement("div");c.className="card";c.id="plcCard";anc.insertAdjacentElement("afterend",c)}
+  const p=PROG&&PROG.corte,n=p&&p.filas?p.filas.length:0;
+  c.innerHTML=`<div class="hd"><h3>✂ Plan de corte</h3><span class="sub">${p&&p.v?"Actualizado "+dt(p.v):"Sin cargar"}</span></div>
+   <p class="sub">${p&&p.v?`${esc(p.nombre||"")} · <b>${fmt(n)}</b> filas${p.por?" · subido por "+esc(title(p.por)):""}${p.cols&&p.cols.length?`<br>Trae: ${esc(p.cols.map(k=>PLC_LAB[k]||k).join(", "))}`:""}`:"Sube el Excel del plan de corte: en Auditoría de Corte y en Revisión de Moldes, al escribir la OF, el requerimiento, el N° de corte o el artículo, se llenarán solos los datos que tenga el plan."}</p>
+   <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn sm" id="plcUp">⬆ Subir Excel</button></div>
+   <input type="file" id="plcFile" accept=".xlsx,.xls,.xlsm" hidden><p class="sub" id="plcSt" style="margin:6px 0 0"></p>`;
+  $("plcUp").onclick=()=>$("plcFile").click();
+  $("plcFile").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)plcSubir(f)}}
+{const _rh5=renderHome;renderHome=function(){const x=_rh5.apply(this,arguments);try{plcCardRender()}catch(e){}return x}}
+{const _pc=progCardRender;progCardRender=function(){const x=_pc.apply(this,arguments);try{plcCardRender()}catch(e){}return x}}
+/* al subir el programa de costura no se puede perder el plan de corte */
+{const _ps=progSubir;progSubir=async function(file){
+  const guardado=PROG&&PROG.corte?JSON.parse(JSON.stringify(PROG.corte)):null;
+  const _adm=window.admin;
+  if(guardado)window.admin=async(fn,...a)=>{
+    if(fn==="adminGuardarPrograma"){try{a[0]=JSON.stringify({...JSON.parse(a[0]),corte:guardado})}catch(e){}}
+    return _adm(fn,...a)};
+  try{return await _ps.apply(this,arguments)}finally{window.admin=_adm}}}
 </script>
 </body></html>
