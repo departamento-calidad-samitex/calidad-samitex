@@ -2464,7 +2464,7 @@ function progInfoHtml(x){const L=Array.isArray(x.l)?x.l.join(", "):x.l||"";
    Lo que puso el programa se puede reemplazar al cambiar de OF; lo escrito a mano, no: se avisa. */
 function prgPuesto(F,k,cur){const p=F&&F._prg;
   return !!(p&&p.v&&String(p.v[k]==null?"":p.v[k]).trim()&&String(p.v[k]).trim()===String(cur).trim())}
-const PRG_LAB={cli:"Cliente",art:"Artículo",color:"Color",desc:"Descripción",lin:"Línea"};
+const PRG_LAB={cli:"Cliente",art:"Artículo",color:"Color",desc:"Descripción",lin:"Línea",lote:"Lote auditado",cant:"Cant. total"};
 /* v152: lo que el programa corrigió por encima de lo que había (hoy solo el cliente) */
 function prgAvisoCam(cam){return cam.length?`<div style="font-size:12.5px;line-height:1.45;margin-top:4px;font-weight:600">✏ Puesto al día con el programa: ${cam.map(([k,cur,p])=>`${esc(PRG_LAB[k]||k)} decía «${esc(cur)}» y ahora dice «${esc(p)}»`).join(" · ")}.</div>`:""}
 function prgAvisoDif(dif){return dif.length?`<div style="font-size:12.5px;line-height:1.45;margin-top:4px;font-weight:600;color:var(--crit,#c0392b)">⚠ No coincide con el programa: ${dif.map(([k,cur,p])=>`${esc(PRG_LAB[k]||k)} dice «${esc(cur)}» y el programa dice «${esc(p)}»`).join(" · ")}. Si está mal, bórralo y se llena solo.</div>`:""}
@@ -2492,23 +2492,23 @@ function progAplicar(el,alerta){const x=progBuscar(el.value);const host=el.close
         F.c[k]=nue;inp.value=nue;nv[k]=nue;if(cur.toUpperCase()!==nue.toUpperCase())n++}
       else{if(prgPuesto(F,k,cur))nv[k]=cur;if(cur.toUpperCase()!==nue.toUpperCase())dif.push([k,cur,nue])}}
     F._prg={of:x.k,v:nv};if(n||dif.length){saveMF();try{libBarRender()}catch(e){}try{mfFixUpd()}catch(e){}}}
-  if(cam.length)box.innerHTML+=prgAvisoCam(cam);
-  if(dif.length)box.innerHTML+=prgAvisoDif(dif);
   /* v71: el lote (cantidad de la OF en el programa) también se llena solo
      v152: «Cant. total» se pone al día siempre, porque es el total de la OF y lo dice el Excel.
-     «Lote auditado» no: ese lo decide la auditora, así que solo se rellena si está vacío o si
-     lo había puesto el propio programa. */
+     v154: el «Lote auditado» también, por decisión de Karina: el Excel manda igual que con el
+     cliente. Si pisa un número que había escrito la auditora, se avisa debajo de la tarjeta. */
   const caN=Math.round(parseFloat(String(x.ca||"").replace(/,/g,"")));
-  const ponL=(inp,manda)=>{if(!inp||inp.readOnly)return;const cur=String(inp.value||"").trim();
+  const ponL=(inp,k)=>{if(!inp||inp.readOnly)return;const cur=String(inp.value||"").trim();
     if(cur===String(caN))return;
-    if(cur&&!manda&&!(otraOfCa&&prgPuestoCa(cur)))return;
+    if(cur&&!prgPuestoCa(cur))cam.push([k,cur,String(caN)]);
     inp.value=caN;inp.dispatchEvent(new Event("input",{bubbles:true}));inp.dispatchEvent(new Event("change",{bubbles:true}));n++};
-  const Fca=el.id==="fOf"?S.form:S.mf,otraOfCa=!!(Fca&&Fca._prgCa&&Fca._prgCa.of!==x.k);
+  const Fca=el.id==="fOf"?S.form:S.mf;
   const prgPuestoCa=cur=>!!(Fca&&Fca._prgCa&&String(Fca._prgCa.v||"")===cur);
-  if(caN>0){if(el.id==="fOf")ponL($("fLote"),false);
-    else if(S.mf){ponL(document.querySelector('#mfBody [data-c="lote"]'),false);
-      ponL(document.querySelector('#mfBody [data-c="cant"]'),true)}
+  if(caN>0){if(el.id==="fOf")ponL($("fLote"),"lote");
+    else if(S.mf){ponL(document.querySelector('#mfBody [data-c="lote"]'),"lote");
+      ponL(document.querySelector('#mfBody [data-c="cant"]'),"cant")}
     if(Fca)Fca._prgCa={of:x.k,v:String(caN)}}
+  if(cam.length)box.innerHTML+=prgAvisoCam(cam);
+  if(dif.length)box.innerHTML+=prgAvisoDif(dif);
   if(n)toast(`Datos de la OF cargados del programa (${n})`);
   if(x.sin&&alerta&&!PRG_AV.has(x.k)){PRG_AV.add(x.k);preguntar("⚠ OF en SINERCORP",`La OF ${x.f||x.k}${x.a?" · "+x.a:""}${x.co?" · "+x.co:""} está en SINERCORP: pasará revisión 100% por SINERCORP.`,"Entendido","Cerrar")}}
 const prgEsOf=t=>t&&(t.id==="fOf"||(t.dataset&&t.dataset.c==="of"&&t.closest("#mfBody")));let PRG_DB=null;
@@ -3319,7 +3319,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v153";
+const APP_VER="cs-v154";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3329,6 +3329,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v154",f:"14/12/2026",it:[["todos","🔢 El «Lote auditado» también lo manda el Excel. Al escribir o cambiar la OF se pone la cantidad de esa OF, igual que la «Cant. total» y el cliente. Si cambia un número que habías escrito tú, te lo dice debajo de la tarjeta del programa: «Lote auditado decía 80 y ahora dice 500». Si auditaste otra cantidad, lo vuelves a escribir encima y se queda."]]},
  {v:"cs-v153",f:"14/12/2026",it:[["adm","🏷 Revisar los clientes de los reportes ya enviados. En Reportes hay un botón nuevo, «Revisar clientes contra el programa». Compara el cliente de cada reporte con el que dice el programa de costura para esa OF y te muestra los que no cuadran, con la fecha, la OF y la auditora. Marcas los que quieras y los corrige de una vez: rehace el PDF y lo vuelve a guardar. El V°B°, las firmas y las fotos se mantienen. Los de Auditoría Final se listan aparte, esos se corrigen a mano."]]},
  {v:"cs-v152",f:"14/12/2026",it:[["todos","🏷 El cliente lo manda el programa de costura. Escribes la OF y el cliente se pone el que diga el Excel, siempre, aunque el campo ya tuviera otro. Si cambia algo que estaba escrito, te lo dice debajo de la tarjeta del programa: «Cliente decía X y ahora dice Y». Y si en el Excel el cliente sale como «MARCA», se pone JOHN HOLDEN."],["todos","🔢 La cantidad también se pone al día. «Cant. total» pasa a ser la de la OF cada vez que escribes o cambias la OF, en todos los formatos. El «Lote auditado» no se toca: ese lo decides tú, y solo se rellena si está vacío o si lo había puesto el propio programa."]]},
  {v:"cs-v151",f:"14/12/2026",it:[["todos","🏷 El cliente ya no se queda pegado de la hoja anterior. Al abrir una hoja nueva en el libro, el cliente se copia de la hoja de antes para no escribirlo cada vez; pero si luego escribías otra OF, se quedaba el cliente viejo aunque el programa de costura dijera otro. Pasaba lo mismo al cambiar la OF en la misma hoja. Ahora, al escribir la OF, el programa corrige el cliente, el artículo, el color, la descripción y la línea que él mismo había puesto antes."],["todos","✍ Lo que escribes a mano no se toca. Si pusiste algo tú y no coincide con el programa, la app no lo cambia: te lo avisa en rojo debajo de la tarjeta del programa, diciendo qué dice tu formulario y qué dice el programa. Si estaba mal, lo borras y se llena solo."]]},
