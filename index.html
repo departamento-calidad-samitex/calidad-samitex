@@ -3322,7 +3322,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v164";
+const APP_VER="cs-v165";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3332,6 +3332,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v165",f:"14/12/2026",it:[[["adm","aud"],"🖊 <b>Revisión de Moldes</b>: por ahora firma solo la auditora de calidad. Se quitaron el recuadro de firma de «Responsable del molde» y la tarjeta «Firma de supervisor», hasta que esté listo el formato oficial. El nombre del responsable se sigue escribiendo arriba, en los datos de la revisión, y en el PDF se queda su línea para que firme a mano. Los demás formatos no cambian."],["adm","⏱ En <b>Revisión de Moldes</b>, la administradora puede guardar el reporte <b>sin iniciar la revisión</b>: el cronómetro es para quien revisa el molde, y tú estás pasando a la app una revisión que ya se hizo. El reporte sale con el tiempo en «—». Las auditoras siguen igual: foto, «Iniciar revisión» y «Finalizar revisión»."]]},
  {v:"cs-v164",f:"14/12/2026",it:[["adm","✍ <b>Tú decides quién da cada V°B°.</b> En Reportes, debajo de cada reporte que aún no tiene visto bueno, sale <b>«Asignar V°B° a…»</b>: eliges a una auditora de las que tienen poder de firmar y ese reporte le aparece a ella en su Inicio, en <b>Firmas pendientes</b>. Antes, a quien tuviera el poder de firmar le salían todos los reportes de todas, de los últimos cuatro meses. Ahora solo ve lo que tú le marcaste. Puedes quitárselo con «Quitar V°B° asignado». La Jefatura de Calidad sigue viendo todo, como siempre."],["aud","✍ Si la administradora te asigna un reporte para el V°B°, te aparece en tu Inicio, en <b>Firmas pendientes</b>. Solo eso: los reportes que no te asignó no te salen."]]},
  {v:"cs-v163",f:"14/12/2026",it:[["aud","✂ En Auditoría de Corte ya se llena sola también la «Cant. de corte», no solo el «Lote auditado»: sale de la «Cantidad por OF» del cronograma. Si cambias de OF, las dos se ponen al día y te avisa de lo que decían antes. El plan de muestreo se recalcula solo."]]},
  {v:"cs-v162",f:"14/12/2026",it:[["aud","✂ El «Nombre del material» del cronograma ahora se escribe también en la prenda: en Auditoría de Corte va al «Tipo de prenda» (la descripción sigue en su campo) y en Revisión de Moldes al campo «Prenda». Si ya habías escrito la prenda a mano, no se toca."]]},
@@ -5290,8 +5291,12 @@ mfRecord=function(f){const r=mfRecordV135.apply(this,arguments);
    Va en fase de captura para correr antes del guardado que ya existe, sin tocarlo. */
 $("mfForm").addEventListener("submit",e=>{const f=S.mf;if(!f||f.mod!=="moldes")return;
   const err=$("mfErr"),hz=mldFilas(f),res=String(f.res||"").toUpperCase(),mal=[];
-  if(!f.c.mIni)mal.push({l:"iniciar la revisión",el:null,msg:"",t:"La revisión no se ha iniciado: toma la foto de las piezas y toca «Iniciar revisión»."});
-  else if(!f.c.mFin)mal.push({l:"finalizar la revisión",el:null,msg:"",t:"La revisión sigue en curso: toca «Finalizar revisión» antes de guardar."});
+  /* v165: la administradora guarda sin cronometrar. Ella no está revisando el molde:
+     pasa a la app lo que ya se revisó, así que no tiene un tiempo que medir. */
+  if(!S.admin){
+    if(!f.c.mIni)mal.push({l:"iniciar la revisión",el:null,msg:"",t:"La revisión no se ha iniciado: toma la foto de las piezas y toca «Iniciar revisión»."});
+    else if(!f.c.mFin)mal.push({l:"finalizar la revisión",el:null,msg:"",t:"La revisión sigue en curso: toca «Finalizar revisión» antes de guardar."});
+  }
   if(!res)mal.push({l:"el resultado",el:document.querySelector("#mfBody [data-res]"),msg:"Elige Aprobado o Rechazado",t:""});
   else if(res==="RECHAZADO"&&!hz.length)mal.push({l:"un hallazgo",el:document.querySelector('#mfBody input[data-k="tipo"]'),msg:"Escribe qué se encontró",t:"Un molde rechazado necesita al menos un hallazgo: no se rechaza sin decir por qué."});
   else if(res==="APROBADO"&&hz.length)mal.push({l:"quitar los hallazgos",el:document.querySelector('#mfBody input[data-k="tipo"]'),msg:"Un molde aprobado no lleva hallazgos",t:"Marcaste Aprobado pero hay hallazgos escritos. Si el molde tiene defectos, el resultado es Rechazado."});
@@ -6751,5 +6756,40 @@ $("hiList").addEventListener("click",async e=>{const q=k=>e.target.closest(`[dat
       if(r&&r.ok){const h=HIS.find(x=>x.id===id);if(h)h.vbaut=null;renderHist();toast("Asignación quitada")}
       else{toast((r&&r.msg)||"No se pudo quitar.");b.disabled=false}}
     catch(x){toast("Sin conexión: no se quitó.");b.disabled=false}}});
+
+/* ================= v165: en Revisión de Moldes, de momento firma solo la auditora ================= */
+/* Karina: quitar esas dos firmas «hasta que se realice un formato». En Moldes se van
+   el recuadro «Responsable del molde» y la tarjeta «Firma de supervisor». El nombre
+   del responsable se sigue escribiendo arriba, en los datos de la revisión, y en el
+   PDF se queda su línea para firmar a mano. Ningún otro formato se toca. */
+try{
+  const sec=(FORMS.moldes||[]).find(s=>s&&s[0]==="firmas");
+  if(sec&&Array.isArray(sec[1]))sec[1]=sec[1].filter(([k])=>k==="A");
+}catch(e){}
+function mldSinSup(){
+  try{
+    const sel=$("mfSup");if(!sel)return;
+    const card=sel.closest(".card");if(!card)return;
+    const esMoldes=!!(S.mf&&S.mf.mod==="moldes");
+    card.hidden=esMoldes;
+    /* si venía de antes con un supervisor elegido, se deja en «No enviar a firma» */
+    if(esMoldes&&S.mf&&S.mf.supDni){S.mf.supDni="";sel.value="";try{saveMF()}catch(e){}}
+  }catch(e){}}
+{const _rm=renderMF;
+ renderMF=function(){const x=_rm.apply(this,arguments);mldSinSup();return x}}
+
+/* ---- v165: y la administradora puede guardar sin iniciar la revisión ----
+   El cronómetro es para quien revisa el molde. La administradora pasa a la app
+   una revisión que ya se hizo, así que no tiene tiempo que medir. El reporte sale
+   con el tiempo en «—». Solo en Revisión de Moldes; a las auditoras no les cambia
+   nada: ellas siguen teniendo que tomar la foto, iniciar y finalizar. */
+if(typeof mldCard==="function"){const _mc=mldCard;
+  mldCard=function(f){
+    const h=_mc.apply(this,arguments);
+    try{
+      if(!S.admin||!f||Number(f.c&&f.c.mIni))return h;
+      const i=h.lastIndexOf("</div>");if(i<0)return h;        /* el aviso va dentro de la tarjeta, al final */
+      return h.slice(0,i)+`<p class="sub" style="margin:8px 0 0">Como administradora puedes guardar el reporte sin iniciar la revisión: saldrá sin tiempo medido.</p>`+h.slice(i);
+    }catch(e){return h}}}
 </script>
 </body></html>
