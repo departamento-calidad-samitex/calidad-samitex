@@ -3326,7 +3326,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v170";
+const APP_VER="cs-v171";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3336,6 +3336,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v171",f:"15/12/2026",it:[["adm","✍ <b>Ya puedes pedirle a una auditora que firme el reporte que tú registras.</b> En el bloque de firmas, debajo del recuadro del auditor de calidad, sale «Firma del auditor de calidad»: si eliges a una auditora, no dibujas nada y guardas igual. El reporte le llega a su app y ella lo firma. En Reportes ves si está pendiente o ya firmada."],["aud","✍ <b>Si la administradora te pide tu firma, te aparece en Inicio.</b> Sale la tarjeta «Reportes por firmar como auditora»: abres el reporte, lo revisas completo, y tocas «Usar mi firma» y «Firmar». Tu firma entra al PDF al momento. Solo te aparecen los reportes que ella te asigne."]]},
  {v:"cs-v170",f:"14/12/2026",it:[[["adm","aud"],"📐 <b>En Revisión de Moldes ya se elige si es construcción de molde o adaptaciones.</b> Salen dos botones debajo de los datos de la revisión: tocas uno y queda marcado, como el «muestra o producción» de Corte. Hay que elegir para poder guardar. Sale en el PDF con su casilla marcada, y se guarda en su columna de la hoja de cálculo."]]},
  {v:"cs-v169",f:"14/12/2026",it:[[["adm","aud"],"📐 <b>La cabecera de Revisión de Moldes, cuadrada a lo ancho de la hoja.</b> El bloque de «Elaborado por / Formato / Versión» quedaba colgado en medio, con un tercio de la hoja vacío a su derecha, mientras los datos y la tabla sí iban de lado a lado. Ahora va alineado con el margen, como el resto de la hoja. Solo cambia Moldes."]]},
  {v:"cs-v168",f:"14/12/2026",it:[[["adm","aud"],"📐 <b>El encabezado de Revisión de Moldes, alineado como los demás.</b> Ahora el título del reporte va en la primera línea y «Departamento de Calidad Samitex» debajo, igual que en Corte, Telas, Avíos, Proceso y Segundas; venía al revés y encima repetía el título en una franja negra aparte. También se fue el «PÁG.: {{PAG}}», que salía con las llaves y todo. Solo cambia la hoja de Moldes."]]},
@@ -6925,6 +6926,147 @@ pdfMoldes=function(r,im){
   const pg=[pagina(h)];
   if(im&&im.fotos&&im.fotos.length)pg.push(pagina(qFotos(r,im,"FOTOS DE LAS PIEZAS Y DE LOS HALLAZGOS")));
   return pg};
+
+
+/* ================= v171: la administradora pide la firma de una auditora ================= */
+/* Cuando el reporte lo registra la administradora, la firma del recuadro «Auditor de
+   calidad» no es la suya: es la de la auditora que hizo el trabajo. Aquí la ADM elige a
+   quién se la pide y la auditora firma desde su propia app, con un solo botón.
+   Solo firmar: no hay «devolver», eso sigue siendo cosa del supervisor.
+   Y solo lo que la ADM le asigne: sin asignación, a la auditora no le aparece nada.
+   El servidor comprueba lo mismo por su cuenta (adminPedirFirmaAud, audFirmasMias,
+   audVerFirma y audFirmarAsignado), así que esto es solo el botón. */
+
+/* --- auditoras activas, para el selector de la ADM --- */
+let AUDL=ls.get("audl",[]),AUDL_T=0;
+async function audlCargar(){if(!S.admin||S.prueba||Date.now()-AUDL_T<90000)return AUDL;AUDL_T=Date.now();
+  try{const r=await admin("adminAuditores");
+    if(Array.isArray(r)){AUDL=r.filter(a=>a&&a.DNI&&String(a.ESTADO||"").toUpperCase()==="ACTIVO").map(a=>({dni:String(a.DNI),nombre:String(a.NOMBRE||"")}));ls.set("audl",AUDL)}}
+  catch(e){}
+  return AUDL}
+const audOpts=cur=>`<option value="">La firmo yo aquí</option>`+AUDL.slice().sort((a,b)=>String(a.nombre).localeCompare(String(b.nombre)))
+  .map(a=>`<option value="${esc(a.dni)}"${String(cur)===String(a.dni)?" selected":""}>${esc(title(a.nombre))}</option>`).join("");
+/* El recuadro queda vacío a propósito. El prefijo «drive:» es el que la app ya usa para
+   decir «esta firma no está aquí», así que la validación de siempre lo deja pasar sin
+   tener que tocarla, y en el PDF el espacio sale en blanco hasta que ella firme. */
+const AUD_PED="drive:firma pedida a la auditora";
+function audSelSync(){
+  [["sA",()=>S.form,()=>saveDraft()],["mfA",()=>S.mf,()=>saveMF()]].forEach(([cv,get,save])=>{
+    const c=$(cv),box=c?c.closest(".sig"):null;if(!box)return;
+    const f=get(),on=!!(S.admin&&!S.prueba&&f);
+    let w=box.parentElement.querySelector(`[data-audsel="${cv}"]`);
+    if(!on){if(w)w.remove();return}
+    if(!w){w=document.createElement("label");w.className="fld full";w.dataset.audsel=cv;w.style.margin="8px 0 0";
+      w.innerHTML=`<span>Firma del auditor de calidad</span><select></select><small class="sub" style="margin-top:4px;display:block"></small>`;
+      box.insertAdjacentElement("afterend",w);
+      w.querySelector("select").onchange=e=>{const g=get();if(!g)return;g.audPide=e.target.value;
+        if(g.audPide){if(!isSig(g.firmaA))g.firmaA=AUD_PED}
+        else if(g.firmaA===AUD_PED)g.firmaA="";
+        save();audSelSync()}}
+    const s=w.querySelector("select");if(document.activeElement!==s)s.innerHTML=audOpts(f.audPide||"");
+    w.querySelector("small").textContent=f.audPide?"No dibujes nada aquí: el reporte le llega a su app y ella lo firma.":"";
+    if(S.token&&Date.now()-AUDL_T>=90000)audlCargar().then(()=>{const s2=w.querySelector("select");if(s2&&document.activeElement!==s2)s2.innerHTML=audOpts((get()||{}).audPide||"")})})}
+let AUD_ULT=null;
+{const _lf=loadForm;loadForm=function(f){_lf(f);audSelSync()};
+ const _rm=renderMF;renderMF=function(){_rm.apply(this,arguments);audSelSync()};
+ const _tr=toRecord;toRecord=function(f){const r=_tr(f);AUD_ULT=f&&f.audPide?String(f.audPide):null;return r};
+ const _mr=mfRecord;mfRecord=function(f){const r=_mr(f);AUD_ULT=f&&f.audPide?String(f.audPide):null;return r};
+ /* La asignación se pide DESPUÉS de que el reporte ya subió: antes no existe en el
+    servidor. Si quedó en cola por falta de señal, no se pide nada. */
+ const _ok=okSubido;okSubido=function(cola,t,m,wa){const au=AUD_ULT;AUD_ULT=null;_ok(cola,t,m,wa);
+   if(!au||cola||!wa||!wa.id||S.prueba)return;
+   const x=AUDL.find(y=>String(y.dni)===String(au)),nom=x?title(x.nombre):"la auditora";
+   admin("adminPedirFirmaAud",wa.id,au).then(r=>{
+     if(r&&r.ok){const om=$("okM");if(om)om.textContent=(om.textContent||"")+` ✍ ${nom} ya lo tiene en su app para firmar.`;toast("Enviado a la firma de "+nom)}
+     else toast((r&&r.msg)||"No se pudo pedir la firma de la auditora.")})
+    .catch(()=>toast("Sin conexión: la firma de la auditora no se pidió. Vuelve a guardar el reporte con señal."))}}
+
+/* --- la auditora: lo que la ADM le mandó a firmar --- */
+let AUDF={pend:[],hechos:[]};
+if($("supCard")&&!$("audFCard"))$("supCard").insertAdjacentHTML("beforebegin",
+  `<div class="card" id="audFCard" hidden><div class="hd"><h3>✍ Reportes por firmar como auditora</h3><span class="sub" id="audFSub"></span></div>
+   <p class="sub">La administradora registró estos reportes y te pide tu firma de auditor de calidad. Revísalos y toca <b>Firmar</b>.</p>
+   <div class="list" id="audFList"></div><h3 style="margin:14px 0 6px">Firmados</h3><div class="list" id="audFHechos"></div></div>`);
+function audFRender(){
+  const it=(r,b)=>`<article class="item"><div class="t"><b><span class="pill wait">${esc((MODULOS[r.mod||"af"]||{}).n||"")}</span> ${esc(resumen(r))}</b></div><div class="m">${dmy(r.fecha)}${hfLin(r)?" · Línea "+esc(hfLin(r)):""}</div>${b}</article>`;
+  $("audFSub").textContent=`${AUDF.pend.length} por firmar`;
+  $("audFList").innerHTML=AUDF.pend.length?AUDF.pend.map(r=>it(r,`<div class="acts"><button type="button" class="btn sm" data-afir="${esc(r.id)}">Revisar y firmar</button></div>`)).join(""):'<div class="empty">No tienes reportes por firmar.</div>';
+  $("audFHechos").innerHTML=(AUDF.hechos||[]).length?AUDF.hechos.map(r=>it(r,`<div class="m">✔ Firmado${(r.firmaAud||{}).ts?" · "+dt(r.firmaAud.ts):""}</div>`)).join(""):'<p class="sub">Aún nada.</p>'}
+async function audFCargar(){const c=$("audFCard");if(!c)return;
+  if(!(S.token&&!S.admin&&!S.prueba)){c.hidden=true;return}
+  try{const r=await call("audFirmasMias",S.token);
+    if(!r||!r.ok){c.hidden=true;return}
+    AUDF={pend:r.pend||[],hechos:r.hechos||[]};
+    /* si nunca le asignaron nada, la tarjeta ni aparece: no le estorba a quien no la usa */
+    if(!AUDF.pend.length&&!AUDF.hechos.length){c.hidden=true;return}
+    c.hidden=false;audFRender()}
+  catch(x){}}
+$("audFList").addEventListener("click",e=>{const b=e.target.closest("[data-afir]");if(b)audFirmaAbrir(b.dataset.afir)});
+{const _rh=renderHome;renderHome=function(){_rh.apply(this,arguments);try{audFCargar()}catch(e){}}}
+
+/* --- pantalla de firma: la misma del supervisor, sin «devolver» --- */
+function fiPadCargar(src){return new Promise(ok=>{const cv=$("fiCv");if(!cv||!src)return ok(false);
+  const im=new Image();
+  im.onload=()=>{const r=cv.getBoundingClientRect();
+    if(!cv.width||!cv.height){cv.width=Math.round(r.width*2);cv.height=Math.round(r.height*2)}
+    const ctx=cv.getContext("2d");ctx.clearRect(0,0,cv.width,cv.height);
+    const s=Math.min(cv.width/im.width,cv.height/im.height);
+    ctx.drawImage(im,(cv.width-im.width*s)/2,(cv.height-im.height*s)/2,im.width*s,im.height*s);
+    fiPad.dirty=true;ok(true)};
+  im.onerror=()=>ok(false);im.src=src})}
+function audFiUI(on){
+  const mo=$("fiModo");if(mo)mo.hidden=on;
+  const ob=$("fiObs"),lb=ob?ob.closest("label"):null;if(lb)lb.hidden=on;
+  let u=$("fiUsar");
+  if(on&&!u){u=document.createElement("button");u.type="button";u.id="fiUsar";u.className="btn ghost sm";u.textContent="✍ Usar mi firma";
+    $("fiClr").insertAdjacentElement("beforebegin",u);
+    u.onclick=async()=>{const s=mifGet();if(!s){toast("Aún no guardaste tu firma en este celular: dibújala aquí.");return}
+      if(await fiPadCargar(s))toast("Firma cargada ✔")}}
+  if(u)u.hidden=!on;
+  const b=$("fiFirmar");if(b)b.textContent=on?"✔ Firmar como auditor de calidad":"✔ Firmar el reporte"}
+async function audFirmaAbrir(id){
+  S.flink=null;FI={id:id||"",link:"",aud:true};go("firma");
+  $("fiTitle").textContent="Firma de auditor de calidad";$("fiSub").textContent="";
+  $("fiMsg").hidden=true;$("fiErr").hidden=true;$("fiAcc").hidden=true;$("fiVolver").hidden=false;$("fiNomL").hidden=true;
+  $("fiDoc").innerHTML='<p class="sub" style="color:#333">Cargando reporte…</p>';
+  try{const r=await call("audVerFirma",S.token,FI.id);
+    if(!r||!r.ok){$("fiDoc").innerHTML=`<p class="note err">${esc((r&&r.msg)||"No se pudo abrir el reporte.")}</p>`;return}
+    FI.rec=r.rec;FI.id=r.rec.id;FI.im={firmaA:r.firmaA||"",firmaT:r.firmaT||"",firmaVB:r.firmaVB||"",vbNom:r.vbNom||"",fotos:r.fotos||[]};
+    $("fiSub").textContent=`${(MODULOS[r.rec.mod||"af"]||{}).n||""} · ${resumen(r.rec)}`;
+    fiPreview(FI.rec,{...FI.im,...supIm(FI.rec)});
+    if(r.estado!=="PENDIENTE"){const m=$("fiMsg");m.className="note ok";m.textContent="Este reporte ya está firmado.";m.hidden=false;return}
+    $("fiAcc").hidden=false;fiModo("f");audFiUI(true);
+    requestAnimationFrame(()=>{fiPad.init();const s=mifGet();if(s)fiPadCargar(s)})}
+  catch(x){$("fiDoc").innerHTML='<p class="note err">Sin conexión. Revisa tu señal y vuelve a entrar.</p>'}}
+{const _fir=$("fiFirmar").onclick;
+ $("fiFirmar").onclick=async function(){
+   if(!FI.aud)return _fir.apply(this,arguments);
+   const er=$("fiErr"),b=$("fiFirmar");er.hidden=true;
+   if(!fiPad.dirty){er.textContent="Firma con el dedo en el recuadro blanco, o toca «Usar mi firma».";er.hidden=false;return}
+   b.disabled=true;b.textContent="Armando el PDF…";
+   const png=fiPad.png(),im={...FI.im,firmaA:png};
+   try{let pdf="";
+     try{pdf=await pdfDe(FI.rec,{...im,...supIm(FI.rec)})}
+     catch(x){er.textContent="No se pudo armar el PDF: "+(x&&x.message||x);er.hidden=false;return}
+     b.textContent="Guardando firma…";
+     const r=await call("audFirmarAsignado",S.token,FI.id,png.split(",")[1],pdf);
+     if(!r||!r.ok){er.textContent=(r&&r.msg)||"No se pudo firmar.";er.hidden=false;return}
+     try{if(S.me&&S.me.nombre)ls.set(MIF_K,{nom:S.me.nombre,png})}catch(e){}
+     FI.rec.firmaAud={...(FI.rec.firmaAud||{}),estado:"FIRMADO",por:r.por||"",ts:r.ts||Date.now()};
+     fiPreview(FI.rec,{...im,...supIm(FI.rec)});$("fiAcc").hidden=true;
+     const m=$("fiMsg");m.className="note ok";m.textContent="✔ Firmado. Tu firma ya está en el PDF del reporte.";m.hidden=false;scrollTo(0,0);audFCargar()}
+   catch(x){er.textContent="Sin conexión. Tu firma no se guardó: inténtalo otra vez con señal.";er.hidden=false}
+   finally{b.disabled=false;b.textContent="✔ Firmar como auditor de calidad"}}}
+{const _v=$("fiVolver").onclick;
+ $("fiVolver").onclick=function(){const a=FI.aud;FI.aud=false;audFiUI(false);if(_v)_v.apply(this,arguments);if(a)audFCargar()}}
+
+/* --- en Reportes, la ADM ve cómo va esa firma --- */
+if(typeof autPill==="function"){const _ap=autPill;
+  autPill=function(r){const base=_ap.apply(this,arguments),fa=r&&r.firmaAud;
+    if(!fa||!fa.estado)return base;
+    return base+(fa.estado==="FIRMADO"
+      ?`<span class="pill ok">Firma de auditora: ${esc(title(fa.por||fa.nom||""))}</span> `
+      :`<span class="pill wait">${S.admin?"Firma de auditora pendiente · "+esc(title(fa.nom||"")):"Te toca firmar este reporte"}</span> `)}}
 
 </script>
 </body></html>
