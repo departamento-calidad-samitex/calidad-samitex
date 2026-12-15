@@ -3326,7 +3326,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v172";
+const APP_VER="cs-v173";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3336,6 +3336,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v173",f:"15/12/2026",it:[["adm","✍ <b>Arreglado: el selector «Firma del auditor de calidad» ya no desaparece.</b> En Auditoría Final a veces no salía, y había que recargar la app para que volviera. Se montaba solo al cargar el formulario; si al abrir la vista no se había montado, nadie lo volvía a intentar. Ahora se pone también cada vez que entras al formato."]]},
  {v:"cs-v172",f:"15/12/2026",it:[[["adm","aud"],"📖 <b>El aviso «1 hoja abierta» del Inicio ya se toca.</b> Ese aviso en la esquina de un formato quiere decir que tienes un borrador en este celular, con datos y sin enviar. Antes había que entrar al formato y buscar «Cerrar hoja» abajo del todo; ahora tocas el aviso y te sale la lista de esas hojas, cada una con su nombre, y la cierras ahí mismo. Pide confirmar, porque al cerrarla se borra lo escrito. Si lo que hay sí lo querías mandar, entra y guárdalo: el aviso también se va."]]},
  {v:"cs-v171",f:"15/12/2026",it:[["adm","✍ <b>Ya puedes pedirle a una auditora que firme el reporte que tú registras.</b> En el bloque de firmas, debajo del recuadro del auditor de calidad, sale «Firma del auditor de calidad»: si eliges a una auditora, no dibujas nada y guardas igual. El reporte le llega a su app y ella lo firma. En Reportes ves si está pendiente o ya firmada."],["aud","✍ <b>Si la administradora te pide tu firma, te aparece en Inicio.</b> Sale la tarjeta «Reportes por firmar como auditora»: abres el reporte, lo revisas completo, y tocas «Usar mi firma» y «Firmar». Tu firma entra al PDF al momento. Solo te aparecen los reportes que ella te asigne."]]},
  {v:"cs-v170",f:"14/12/2026",it:[[["adm","aud"],"📐 <b>En Revisión de Moldes ya se elige si es construcción de molde o adaptaciones.</b> Salen dos botones debajo de los datos de la revisión: tocas uno y queda marcado, como el «muestra o producción» de Corte. Hay que elegir para poder guardar. Sale en el PDF con su casilla marcada, y se guarda en su columna de la hoja de cálculo."]]},
@@ -7136,5 +7137,24 @@ $("procList").addEventListener("click", e => {
   const b = x.closest(".proc[data-p]"); if (!b) return;
   const t = b.querySelector("b"); hojPanel(b.dataset.p, (t && t.textContent) || "")
 }, true);
+
+/* ================= v173: el selector de firma de auditora, siempre puesto =============
+   Karina: «a veces desaparece la opción para asignar firma a una auditora». Pasaba en
+   Auditoría Final. El selector se monta al cargar el formulario (loadForm) y al dibujar
+   los demás formatos (renderMF); si en ese momento S.admin todavía no era true —o si se
+   entró a la vista sin pasar por loadForm— nadie volvía a montarlo, y el formulario se
+   quedaba sin el selector hasta recargar la app. Es exactamente lo que ya pasó en la
+   v132 con el campo del auditor, y se arregla igual: montarlo también al abrir la vista.
+   Solo añade llamadas a audSelSync; no cambia ninguna validación. */
+{ const _goA = go;
+  go = function (t) {
+    const r = _goA.apply(this, arguments);
+    /* los demás formatos pintan el cuerpo después de go("mod"), así que se intenta
+       también un instante más tarde, cuando el recuadro de firma ya existe */
+    if (t === "form" || t === "mod") { try { audSelSync() } catch (e) { } setTimeout(() => { try { audSelSync() } catch (e) { } }, 60) }
+    return r;
+  } }
+/* y al restaurar o iniciar la sesión de administradora, por si la vista ya estaba abierta */
+{ const _ar = admRestaurar; admRestaurar = function () { const r = _ar.apply(this, arguments); try { audSelSync() } catch (e) { } return r } }
 </script>
 </body></html>
