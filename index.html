@@ -3332,7 +3332,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v179";
+const APP_VER="cs-v180";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3342,6 +3342,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v180",f:"16/12/2026",it:[[["adm","aud"],"🧾 <b>En Auditoría Final ya puedes poner más de una OF y más de un artículo.</b> Debajo de la O.F sale «＋ Añadir otra OF»: escribes la siguiente, tocas Enter y se suma a la que ya tenías. La primera manda, como siempre; cada OF que añades después <b>llena solo lo que esté vacío</b>, sin pisar lo que ya pusiste, y el artículo se va juntando («PXI473 / ABC999»). También puedes escribirlas tú separadas por coma: antes te avisaba de que esa OF no estaba en el programa, y ahora busca cada una por su cuenta. Los demás formatos no cambian."]]},
  {v:"cs-v179",f:"16/12/2026",it:[["todos","✨ <b>La app se ve más moderna, con los mismos colores de siempre.</b> No cambió ni un azul ni un dorado: lo que cambia es la forma. Las tarjetas tienen las esquinas más suaves y una sombra en vez de la línea dura, cada título lleva su barrita dorada, los campos son más cómodos y se marcan en azul al escribir, y los botones tienen relieve y se hunden al tocarlos. La barra de arriba y la de abajo quedaron translúcidas. Nada de esto cambia los reportes ni los PDF: es solo cómo se ve."]]},
  {v:"cs-v178",f:"16/12/2026",it:[[["adm","aud"],"🧵 <b>La composición de la tela se arma en un cuadro.</b> En Auditoría de Corte tocas «Composición» y eliges las fibras de la lista; a cada una le pones su porcentaje y el cuadro va sumando: te avisa si falta para llegar a 100 o si te pasas. Al dar «Listo» queda escrita como «70% LANA / 30% POLIÉSTER». Si la fibra no está en la lista, «✏ Otra…» te deja escribirla, y «✏ Escribir a mano» te devuelve el campo libre de antes. Avisa, pero no te bloquea: puedes guardar igual."]]},
  {v:"cs-v177",f:"16/12/2026",it:[[["adm","aud"],"✂ <b>Las tallas de Auditoría de Corte se eligen de un cuadro.</b> Tocas «Tallas» y sale el cuadro con todas las de esa hoja: camisería de la 14 a la 30, pantalón y falda de la 26 a la 60, sacos de la 30 a la 56. Marcas las que entraron al corte —las que quieras—, tocas «Listo» y quedan escritas en orden. Si necesitas una talla que no está en el cuadro, «✏ Escribir a mano» te deja el campo libre como antes. Los demás formatos no cambian."]]},
@@ -7569,5 +7570,88 @@ nav.tabs button[aria-selected=true]::before{border-radius:0 0 99px 99px;width:32
 *::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--base) 70%,transparent);border-radius:99px}
 @media (prefers-reduced-motion:reduce){.btn,input,select,textarea,.seg button{transition:none}.btn:not(:disabled):active{transform:none}}
 </style>`);
+
+/* ================= v180: varias OF y varios artículos en Auditoría Final ============
+   Karina: «dejame colocar tbm mas de una of y un articulo», en Auditoría Final, y que
+   «se va llenando poco a poco segun las ordenes que voy colocando».
+   El campo sigue siendo el mismo y sigue guardándose igual —«10812, 10813»—, así que el
+   PDF, el Excel y el servidor no cambian. Lo que cambia es cómo se llena solo:
+     · la PRIMERA OF manda, exactamente como hasta ahora (progAplicar de siempre);
+     · cada OF que añadas después rellena solo lo que esté vacío, sin pisar nada;
+     · el ARTÍCULO se va juntando: si la OF nueva trae otro, se añade con « / ».
+   Antes, al escribir una coma, el programa no encontraba la OF y avisaba de que no
+   estaba. Ahora, con varias, se busca cada una por separado. Solo Auditoría Final. */
+const ofLista = v => String(v || "").split(/[,;/]+|\s{2,}/).map(x => x.trim()).filter(Boolean);
+const artTiene = (cur, nue) => ofLista(cur).some(x => up(x) === up(nue));
+function ofRellenar(ofs) {
+  const ids = { cli: "fCli", art: "fArt", color: "fColor", desc: "fDesc", lin: "fLin" };
+  const F = S.form; if (!F) return [];
+  const puestos = [];
+  ofs.forEach(o => {
+    const x = progBuscar(o); if (!x) return;
+    const lin1 = Array.isArray(x.l) && x.l.length ? String(x.l[0]).replace(/\s*\(taller\)$/, "") : "";
+    const val = { cli: x.c, art: x.a, color: x.co, desc: x.m, lin: lin1 };
+    for (const k in ids) {
+      const nue = String(val[k] || "").trim(); if (!nue) continue;
+      const cur = String(F[k] || "").trim();
+      if (k === "art") {                       /* los artículos se juntan, no se pisan */
+        if (artTiene(cur, nue)) continue;
+        F.art = cur ? cur + " / " + nue : nue; $(ids.art).value = F.art; puestos.push("artículo " + nue); continue
+      }
+      if (cur) continue;                       /* lo demás: solo lo que esté vacío */
+      F[k] = nue; $(ids[k]).value = nue; puestos.push(nue)
+    }
+  });
+  if (puestos.length) saveDraft();
+  return puestos
+}
+{ const _pa = progAplicar;
+  progAplicar = function (el, alerta) {
+    if (!el || el.id !== "fOf") return _pa.apply(this, arguments);
+    const L = ofLista(el.value);
+    if (L.length < 2) return _pa.apply(this, arguments);
+    const v = el.value;
+    try { el.value = L[0]; const r = _pa.call(this, el, alerta); ofRellenar(L.slice(1)); return r }
+    finally { el.value = v; if (S.form) { S.form.of = v; saveDraft() } }
+  } }
+/* el botón de añadir, debajo del campo de la OF */
+function ofMasSync() {
+  const el = $("fOf"); if (!el) return;
+  const lab = el.closest("label.fld") || el.parentElement;
+  let w = document.querySelector('[data-ofmas="1"]');
+  if (!S.form) { if (w) w.remove(); return }
+  if (!w) {
+    w = document.createElement("div"); w.dataset.ofmas = "1"; w.className = "row";
+    w.style.cssText = "grid-column:1/-1;margin:2px 0 0;gap:8px";
+    w.innerHTML = `<button type="button" class="btn ghost sm" data-ofadd="1">＋ Añadir otra OF</button><span class="sub" data-ofn="1"></span>`;
+    lab.insertAdjacentElement("afterend", w);
+    w.querySelector("[data-ofadd]").onclick = () => {
+      const i = $("fOf");
+      let c = document.querySelector("[data-ofnew]");
+      if (c) { setTimeout(() => { try { c.focus() } catch (e) { } }, 20); return }
+      {
+        c = document.createElement("input"); c.dataset.ofnew = "1"; c.inputMode = "numeric";
+        c.placeholder = "Otra OF y toca Enter"; c.style.cssText = "flex:1;min-width:140px";
+        w.insertBefore(c, w.querySelector("[data-ofn]"));
+        c.addEventListener("keydown", e => {
+          if (e.key !== "Enter") return; e.preventDefault();
+          const o = String(c.value || "").trim(); if (!o) return;
+          if (ofLista(i.value).some(x => prgKey(x) === prgKey(o))) { toast("Esa OF ya está puesta."); return }
+          i.value = i.value.trim() ? i.value.trim().replace(/[,\s]+$/, "") + ", " + o : o;
+          i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true }));
+          const p = ofRellenar([o]);
+          c.value = ""; ofMasSync();
+          toast(p.length ? "OF " + o + ": se llenó " + p.join(", ") : "OF " + o + " añadida.")
+        });
+        setTimeout(() => { try { c.focus() } catch (e) { } }, 30)
+      }
+    };
+  }
+  const n = ofLista(el.value).length;
+  w.querySelector("[data-ofn]").textContent = n > 1 ? n + " OF en este reporte" : "";
+}
+{ const _lfO = loadForm; loadForm = function (f) { _lfO.apply(this, arguments); try { ofMasSync() } catch (e) { } } }
+{ const _goO = go; go = function (t) { const r = _goO.apply(this, arguments); if (t === "form") setTimeout(() => { try { ofMasSync() } catch (e) { } }, 60); return r } }
+document.addEventListener("input", e => { if (e.target && e.target.id === "fOf") try { ofMasSync() } catch (x) { } }, true);
 </script>
 </body></html>
