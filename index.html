@@ -970,7 +970,10 @@ $("f").addEventListener("submit",async e=>{e.preventDefault();const f=S.form,err
   finally{bt.disabled=false;bt.textContent=S.editing?"Guardar corrección":"Guardar reporte"}
   S.editing=null;S.editSrc=null;ls.set("draft3",null);const last={id:p.rec.id,of:p.rec.of};
   const h=ls.get("hoy",{}),n=(h[today()]||0)+(wasEdit?0:1);ls.set("hoy",{[today()]:n});
-  const keep={proc:p.rec.proc,tipo:p.rec.tipo,op:p.rec.op,fecha:p.rec.fecha,cli:p.rec.cli,tal:p.rec.tal,lin:p.rec.lin,desc:p.rec.desc,talResp:p.rec.talResp};
+  /* v174: al terminar un reporte el formulario queda en blanco. Antes se quedaban puestos
+     planta/servicio, tipo, costura/acabado, fecha, cliente, taller, línea, descripción y
+     responsable del taller; Karina pidió que no quede nada escrito del reporte anterior. */
+  const keep={};
   loadForm(wasEdit?blankForm():{...blankForm(),...keep});setEditUI();scrollTo(0,0);
   const rej=resp?resp.rej:(v&&v.rej),dn=$("fDone");
   dn.className="note "+(estado==="cola"?"":"ok");
@@ -1791,9 +1794,12 @@ $("mfForm").addEventListener("submit",async e=>{e.preventDefault();const f=S.mf,
       if(!resp.ok&&resp.sesion){setCola([...cola().filter(c=>c.rec.id!==rec.id),p]);ls.set("mf_"+f.mod,null);if(LIBS[f.mod]&&LIBS[f.mod].ok&&!wasEdit){libSet(f.mod);libQuitar(f.id,f)}cerrarSesion("Tu acceso ya no está activo. El reporte quedó guardado en el celular.");return}
       if(!resp.ok){err.textContent=resp.msg||"No se pudo guardar.";err.hidden=false;return}}
     catch(x){if(netErr(x)&&!wasEdit){setCola([...cola().filter(c=>c.rec.id!==rec.id),p]);estado="cola"}else{err.textContent="No se pudo guardar. Revisa tu conexión y vuelve a tocar Guardar; tus datos siguen aquí.";err.hidden=false;return}}
-    ls.set("mf_"+f.mod,null);const keep={c:{fecha:f.c.fecha,cli:f.c.cli,prov:f.c.prov,lin:f.c.lin}};S.mfEdit=null;S.mfSrc=null;
+    ls.set("mf_"+f.mod,null);const keep={c:{}};/* v174: nada del reporte anterior */S.mfEdit=null;S.mfSrc=null;
     if(wasEdit){toast("Corrección guardada");okSubido(false,"Corrección subida",`${MODULOS[f.mod].n}${rec.res?" · "+rec.res:""}. Ya está actualizada en el Excel y en Drive.`,rec);go(S.admin||histOk()?"hist":"home");return}
-    if(LIBS[f.mod]&&LIBS[f.mod].ok){libSet(f.mod);libQuitar(f.id,f)}else{S.mf={...blankMF(f.mod),sub:f.sub,c:{...blankMF(f.mod).c,...keep.c}};renderMF()}scrollTo(0,0);
+    /* v174: la hoja que queda al guardar ya no hereda nada (ni cliente, ni proveedor, ni
+       responsable, ni el tipo de prenda de Corte): el libro crea una en blanco. Heredar
+       sigue funcionando en «＋ Nueva hoja», que es donde sirve. */
+    if(LIBS[f.mod]&&LIBS[f.mod].ok){libSet(f.mod);libQuitar(f.id,null)}else{S.mf={...blankMF(f.mod),c:{...blankMF(f.mod).c,...keep.c}};renderMF()}scrollTo(0,0);
     const dn=$("mfDone");dn.className="note "+(estado==="cola"?"":"ok");dn.innerHTML=estado==="cola"?BG?"✔ Reporte listo. Se está enviando por detrás; puedes seguir trabajando.":"Sin señal: el reporte quedó guardado en el celular y se enviará solo al volver la conexión.":`Reporte guardado${rec.res?` · <b>${esc(rec.res)}</b>`:""}.${puedeL(f.mod)?` <button type="button" class="btn gold sm" id="mfLastPdf">👁 Ver PDF</button>`:""} <button type="button" class="btn sm" id="mfLastWa">📲 WhatsApp</button>`;dn.hidden=false;
     const lp=$("mfLastPdf");if(lp)lp.onclick=()=>bajarPdf(rec.id,lp);const lw=$("mfLastWa");if(lw)lw.onclick=()=>compartirWA(rec,lw);toast(estado==="cola"?(BG?"✔ Listo, enviando…":"Guardado en el celular"):"Reporte guardado");okSubido(estado==="cola",estado==="cola"?(BG?"Reporte listo":"Guardado en el celular"):"Reporte subido",estado==="cola"?(BG?"Se está enviando por detrás. Puedes seguir trabajando.":"No hay señal. Se subirá solo cuando vuelva la conexión."):`${MODULOS[f.mod].n}${rec.res?" · "+rec.res:""}. Ya está en el Excel y en Drive.`,estado==="cola"?null:rec)}
   catch(x){err.textContent="No se pudo armar el PDF: "+(x&&x.message||x);err.hidden=false}
@@ -3326,7 +3332,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v173";
+const APP_VER="cs-v174";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3336,6 +3342,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v174",f:"16/12/2026",it:[[["adm","aud"],"🧹 <b>Al guardar un reporte, el formulario queda en blanco.</b> Antes se quedaban puestos el cliente, el taller o proveedor, la línea, la descripción y el tipo, y había que borrarlos a mano si el siguiente reporte era de otra cosa. Ahora no queda nada escrito del anterior: solo la fecha de hoy. Vale para los ocho formatos. Si quieres repetir los mismos datos en varias hojas, usa «＋ Nueva hoja»: ahí se siguen heredando el cliente y el proveedor."]]},
  {v:"cs-v173",f:"15/12/2026",it:[["adm","✍ <b>Arreglado: el selector «Firma del auditor de calidad» ya no desaparece.</b> En Auditoría Final a veces no salía, y había que recargar la app para que volviera. Se montaba solo al cargar el formulario; si al abrir la vista no se había montado, nadie lo volvía a intentar. Ahora se pone también cada vez que entras al formato."]]},
  {v:"cs-v172",f:"15/12/2026",it:[[["adm","aud"],"📖 <b>El aviso «1 hoja abierta» del Inicio ya se toca.</b> Ese aviso en la esquina de un formato quiere decir que tienes un borrador en este celular, con datos y sin enviar. Antes había que entrar al formato y buscar «Cerrar hoja» abajo del todo; ahora tocas el aviso y te sale la lista de esas hojas, cada una con su nombre, y la cierras ahí mismo. Pide confirmar, porque al cerrarla se borra lo escrito. Si lo que hay sí lo querías mandar, entra y guárdalo: el aviso también se va."]]},
  {v:"cs-v171",f:"15/12/2026",it:[["adm","✍ <b>Ya puedes pedirle a una auditora que firme el reporte que tú registras.</b> En el bloque de firmas, debajo del recuadro del auditor de calidad, sale «Firma del auditor de calidad»: si eliges a una auditora, no dibujas nada y guardas igual. El reporte le llega a su app y ella lo firma. En Reportes ves si está pendiente o ya firmada."],["aud","✍ <b>Si la administradora te pide tu firma, te aparece en Inicio.</b> Sale la tarjeta «Reportes por firmar como auditora»: abres el reporte, lo revisas completo, y tocas «Usar mi firma» y «Firmar». Tu firma entra al PDF al momento. Solo te aparecen los reportes que ella te asigne."]]},
