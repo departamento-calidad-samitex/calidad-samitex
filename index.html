@@ -3332,7 +3332,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v174";
+const APP_VER="cs-v175";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3342,6 +3342,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v175",f:"16/12/2026",it:[[["adm","aud"],"📖 <b>Auditoría Final ya se puede llevar por hojas, como un libro.</b> Era el único formato que no lo tenía. Arriba del formulario salen las pestañas con las hojas abiertas, «＋ Nueva hoja» para empezar otra OF sin perder la de antes, y «Cerrar hoja» para botar la que no quieras (pide confirmar). También puedes deslizar de lado para pasar de una hoja a otra. Cada hoja se guarda sola en el equipo, así que si cierras la app siguen ahí. La hoja nueva ya trae planta/servicio, el tipo, costura/acabado, el cliente y el taller de la anterior. Al enviar un reporte, su hoja se cierra sola y te deja en la siguiente."]]},
  {v:"cs-v174",f:"16/12/2026",it:[[["adm","aud"],"🧹 <b>Al guardar un reporte, el formulario queda en blanco.</b> Antes se quedaban puestos el cliente, el taller o proveedor, la línea, la descripción y el tipo, y había que borrarlos a mano si el siguiente reporte era de otra cosa. Ahora no queda nada escrito del anterior: solo la fecha de hoy. Vale para los ocho formatos. Si quieres repetir los mismos datos en varias hojas, usa «＋ Nueva hoja»: ahí se siguen heredando el cliente y el proveedor."]]},
  {v:"cs-v173",f:"15/12/2026",it:[["adm","✍ <b>Arreglado: el selector «Firma del auditor de calidad» ya no desaparece.</b> En Auditoría Final a veces no salía, y había que recargar la app para que volviera. Se montaba solo al cargar el formulario; si al abrir la vista no se había montado, nadie lo volvía a intentar. Ahora se pone también cada vez que entras al formato."]]},
  {v:"cs-v172",f:"15/12/2026",it:[[["adm","aud"],"📖 <b>El aviso «1 hoja abierta» del Inicio ya se toca.</b> Ese aviso en la esquina de un formato quiere decir que tienes un borrador en este celular, con datos y sin enviar. Antes había que entrar al formato y buscar «Cerrar hoja» abajo del todo; ahora tocas el aviso y te sale la lista de esas hojas, cada una con su nombre, y la cierras ahí mismo. Pide confirmar, porque al cerrarla se borra lo escrito. Si lo que hay sí lo querías mandar, entra y guárdalo: el aviso también se va."]]},
@@ -7163,5 +7164,176 @@ $("procList").addEventListener("click", e => {
   } }
 /* y al restaurar o iniciar la sesión de administradora, por si la vista ya estaba abierta */
 { const _ar = admRestaurar; admRestaurar = function () { const r = _ar.apply(this, arguments); try { audSelSync() } catch (e) { } return r } }
+
+/* ================= v175: Auditoría Final también por hojas, como un libro ============
+   Los otros siete formatos dejan tener varias hojas abiertas desde la v159. Auditoría
+   Final no: tenía un solo borrador suelto (draft3). Karina lo pidió igual que los demás.
+   No se reusa la maquinaria de LIBS porque esa va atada a S.mf y a renderMF; aquí el
+   formulario es S.form y se repinta con loadForm. Se copia la misma idea con su propio
+   estado (AFL) y se guarda en la misma base del celular, marcando las hojas con
+   mod:"af" para que el libro de los otros formatos no las vea.
+   En modo prueba no se activa: ahí la app no debe dejar nada guardado. */
+const AFL = { ok: false, ids: [], h: {}, act: null, err: "" };
+let afT = null, afSw = null, afSwJust = 0, AF_GUARDADO = null;
+const afIdx = () => ls.set("libro_af", { ids: AFL.ids, act: AFL.act });
+const afOn = () => !!(AFL.ok && S.form && !S.editing && !S.prueba);
+const afNom = f => {
+  const p = [f && f.of ? "OF " + String(f.of).trim() : "", f && f.art ? title(String(f.art).trim()) : ""].filter(Boolean).join(" · ") || "OF nueva";
+  return p + (f && f.lin ? " · " + String(f.lin).trim() : "")
+};
+const afHay = v => v != null && (typeof v === "object" ? Object.values(v).some(afHay) : String(v).trim() !== "");
+const afLlena = f => !!f && (["proc", "op", "cli", "tal", "lin", "desc", "of", "art", "color", "lote"].some(k => afHay(f[k]))
+  || afHay(f.d) || afHay(f.pr) || afHay(f.ck) || (f.obs || []).some(o => afHay(o && o.t)) || (f.fotos || []).length > 0 || !!f.firmaA || !!f.firmaT);
+async function afPut(f) {
+  if (!f || !f.id) return;
+  const c = JSON.parse(JSON.stringify(f)); c.mod = "af"; let ok = false, er = "";
+  if (libDB) { try { await idbPut(c); ok = true; try { localStorage.removeItem("afp_" + f.id) } catch (e) { } } catch (e) { er = String(e && (e.name || e.message) || e) } }
+  if (!ok) { try { localStorage.setItem("afp_" + f.id, JSON.stringify(c)); ok = true } catch (e) { er = er || String(e && (e.name || e.message) || e) } }
+  const antes = !!AFL.err; AFL.err = ok ? "" : (/quota/i.test(er) ? "el celular no tiene espacio" : er || "error al guardar");
+  if (antes !== !!AFL.err) afBarRender(); else { const e = $("afEst"); if (e && ok) e.textContent = "Guardado ✓ " + new Date().toTimeString().slice(0, 5) }
+}
+function afProg(f) { const e = $("afEst"); if (e && !AFL.err) e.textContent = "Guardando…"; clearTimeout(afT); afT = setTimeout(() => { afT = null; afPut(f) }, 300) }
+function afFlush() { if (afT) { clearTimeout(afT); afT = null; if (S.form) afPut(S.form) } }
+addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") afFlush() }); addEventListener("pagehide", afFlush);
+/* la hoja que se está llenando es siempre la activa del libro */
+function afAdoptar() {
+  if (!AFL.ok || S.editing || S.prueba || !S.form || !S.form.id) return;
+  const id = S.form.id;
+  if (!AFL.h[id]) { const i = AFL.ids.indexOf(AFL.act); AFL.ids.splice(i < 0 ? AFL.ids.length : i + 1, 0, id) }
+  AFL.h[id] = S.form; AFL.act = id; afIdx(); afPut(S.form)
+}
+function afNueva(base) {
+  const b = blankForm();
+  if (base) ["proc", "tipo", "op", "cli", "tal", "desc"].forEach(k => { if (base[k]) b[k] = base[k] });
+  const i = AFL.ids.indexOf(AFL.act); AFL.ids.splice(i < 0 ? AFL.ids.length : i + 1, 0, b.id);
+  AFL.h[b.id] = b; AFL.act = b.id; afIdx(); afPut(b); return b
+}
+function afBorrar_(id) {
+  delete AFL.h[id];
+  const j = AFL.ids.indexOf(id); if (j >= 0) AFL.ids.splice(j, 1);
+  try { idbDel(id) } catch (e) { } try { localStorage.removeItem("afp_" + id) } catch (e) { }
+  return j
+}
+function afQuitar(id, base) {
+  afFlush();
+  const i = afBorrar_(id);
+  if (!AFL.ids.length) { AFL.act = null; loadForm(afNueva(base || null)) }
+  else { AFL.act = AFL.ids[Math.min(Math.max(i, 0), AFL.ids.length - 1)]; loadForm(AFL.h[AFL.act]) }
+  afIdx(); afBarRender()
+}
+function afAnim(dir, fn) {
+  const b = $("f"); b.style.transition = "transform .2s ease-in, opacity .2s"; b.style.transform = `translateX(${-dir * 105}%)`; b.style.opacity = ".15";
+  setTimeout(() => {
+    fn(); b.style.transition = "none"; b.style.transform = `translateX(${dir * 105}%)`; b.style.opacity = ".15";
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      b.style.transition = "transform .24s ease-out, opacity .24s"; b.style.transform = ""; b.style.opacity = "";
+      setTimeout(() => { b.style.transition = ""; try { Object.values(pads).forEach(p => p && p.cv && p.cv.isConnected && p.size && p.size()) } catch (e) { } }, 260)
+    }))
+  }, 200)
+}
+function afIr(id, dir) {
+  if (!AFL.h[id] || !S.form || id === S.form.id) return;
+  afFlush(); const i0 = AFL.ids.indexOf(S.form.id), i1 = AFL.ids.indexOf(id); dir = dir || (i1 > i0 ? 1 : -1);
+  afAnim(dir, () => {
+    AFL.act = id; loadForm(AFL.h[id]); $("fDone").hidden = true; $("fErr").hidden = true;
+    const t = $("afBar").getBoundingClientRect().top; if (t < 0) scrollBy(0, t - 80)
+  })
+}
+function afBarRender() {
+  let bar = $("afBar"), on = afOn();
+  if (!bar) {
+    if (!on) return;
+    bar = document.createElement("div"); bar.id = "afBar";
+    $("f").parentElement.insertBefore(bar, $("f"));
+    bar.addEventListener("click", e => {
+      const b = e.target.closest("button"); if (!b || !afOn()) return;
+      if (b.dataset.af) { afIr(b.dataset.af); return }
+      if (b.dataset.afnew) {
+        afFlush(); const cur = S.form;
+        afAnim(1, () => { loadForm(afNueva(cur)); $("fDone").hidden = true; $("fErr").hidden = true; setTimeout(() => { const x = $("fOf"); if (x) x.focus() }, 300) });
+        return
+      }
+      if (b.dataset.afdel) {
+        if (afLlena(S.form) && b.dataset.arm !== "1") {
+          b.dataset.arm = "1"; b.textContent = "¿Cerrar y borrar? Toca otra vez";
+          setTimeout(() => { if (b.isConnected) { b.dataset.arm = ""; b.textContent = "Cerrar hoja" } }, 4000); return
+        }
+        const id = S.form.id, f = S.form; afAnim(-1, () => { afQuitar(id, f); toast("Hoja cerrada") })
+      }
+    })
+  }
+  bar.hidden = !on; if (!on) return;
+  const i = AFL.ids.indexOf(S.form.id), n = AFL.ids.length;
+  bar.innerHTML = `<div class="libtabs">${AFL.ids.map(id => `<button type="button" class="btn sm${id === S.form.id ? "" : " ghost"}" data-af="${esc(id)}">${esc(afNom(AFL.h[id]))}</button>`).join("")}<button type="button" class="btn sm ghost" data-afnew="1" id="afNew">＋ Nueva hoja</button></div>
+   <div class="row" style="justify-content:space-between;margin-top:6px;gap:8px;flex-wrap:nowrap"><span class="sub">📖 Hoja ${i + 1} de ${n} · desliza de lado para pasar de hoja · <span id="afEst">${AFL.err ? '<b style="color:var(--crit)">⚠ No guardado</b>' : "Guardado ✓"}</span></span><button type="button" class="btn ghost sm" data-afdel="1" style="flex:none">Cerrar hoja</button></div>
+   ${AFL.err ? `<div class="note err" style="margin-top:6px">⚠ No se pudo guardar esta hoja en el celular (${esc(AFL.err)}). Envíala con «Guardar reporte» o libera espacio en el celular.</div>` : ""}`;
+  const tb = bar.querySelector(".libtabs"), a = bar.querySelector(`.libtabs [data-af="${CSS.escape(S.form.id)}"]`);
+  if (tb && a) tb.scrollLeft = a.offsetLeft - tb.clientWidth / 2 + a.offsetWidth / 2
+}
+/* deslizar de lado, igual que en los demás formatos */
+const afSwOk = t => !t.closest("input,textarea,select,canvas,.sig,#afBar,.photos");
+$("f").addEventListener("pointerdown", e => { if (!afOn() || e.pointerType === "mouse" || !afSwOk(e.target)) return; afSw = { x: e.clientX, y: e.clientY, id: e.pointerId, on: false } }, { passive: true });
+$("f").addEventListener("pointermove", e => {
+  const w = afSw; if (!w || e.pointerId !== w.id) return;
+  const dx = e.clientX - w.x, dy = e.clientY - w.y;
+  if (!w.on) { if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) { afSw = null; return } if (Math.abs(dx) > 18 && Math.abs(dx) > Math.abs(dy) * 1.7) w.on = true; else return }
+  const i = AFL.ids.indexOf(S.form.id), fin = (dx > 0 && i <= 0) || (dx < 0 && i >= AFL.ids.length - 1), b = $("f");
+  b.style.transition = "none"; b.style.transform = `translateX(${fin ? dx / 4 : dx}px)`; b.style.opacity = String(1 - Math.min(.5, Math.abs(dx) / 900))
+}, { passive: true });
+function afSwFin(e) {
+  const w = afSw; afSw = null; if (!w || !w.on) return; afSwJust = Date.now();
+  const dx = e.clientX - w.x, b = $("f"), W = b.clientWidth || 320, i = AFL.ids.indexOf(S.form.id);
+  const vuelve = () => { b.style.transition = "transform .2s ease-out, opacity .2s"; b.style.transform = ""; b.style.opacity = ""; setTimeout(() => b.style.transition = "", 220) };
+  if (e.type === "pointerup" && Math.abs(dx) > W * .22) {
+    if (dx < 0 && i < AFL.ids.length - 1) { afIr(AFL.ids[i + 1], 1); return }
+    if (dx > 0 && i > 0) { afIr(AFL.ids[i - 1], -1); return }
+    vuelve();
+    if (dx < 0) { toast("Es la última hoja. Toca «＋ Nueva hoja» para otra OF."); const n = $("afNew"); if (n) { n.classList.remove("ghost"); setTimeout(() => n.classList.add("ghost"), 1500) } }
+    else toast("Es la primera hoja.");
+    return
+  }
+  vuelve()
+}
+$("f").addEventListener("pointerup", afSwFin); $("f").addEventListener("pointercancel", afSwFin);
+$("f").addEventListener("click", e => { if (Date.now() - afSwJust < 350) { e.preventDefault(); e.stopPropagation() } }, true);
+/* enganches: pintar la barra al cargar el formulario y al abrir la vista, guardar cada
+   hoja en el celular, y quitar del libro la hoja que ya se envió */
+{ const _lfA = loadForm; loadForm = function (f) { _lfA.apply(this, arguments); try { afAdoptar(); afBarRender() } catch (e) { } } }
+{ const _sdA = saveDraft; saveDraft = function () { _sdA.apply(this, arguments); try { if (afOn()) afProg(S.form) } catch (e) { } } }
+{ const _goB = go; go = function (t) { const r = _goB.apply(this, arguments); if (t === "form") { try { afBarRender() } catch (e) { } } return r } }
+{ const _trA = toRecord; toRecord = function (f) { const r = _trA.apply(this, arguments); AF_GUARDADO = f && f.id ? f.id : null; return r };
+  const _okA = okSubido; okSubido = function () {
+    const g = AF_GUARDADO; AF_GUARDADO = null; const r = _okA.apply(this, arguments);
+    /* al terminar un reporte, el código carga un formulario en blanco (v174) y el libro lo
+       adopta como hoja. Si quedaban otras hojas abiertas, esa en blanco sobra: se quita y
+       se pasa a la hoja vecina, como en los demás formatos. Si no quedaba ninguna, se
+       queda ella, que es la hoja en blanco para el siguiente reporte. */
+    try {
+      if (g && AFL.ok && AFL.h[g] && S.form && S.form.id !== g) {
+        afFlush();
+        const nuevo = S.form.id;
+        if (AFL.ids.filter(x => x !== g && x !== nuevo).length) afBorrar_(nuevo);
+        afQuitar(g, null)
+      }
+    } catch (e) { }
+    return r } }
+/* arrancar el libro: lo que hubiera guardado en el celular, y el borrador suelto de
+   siempre como primera hoja */
+const afReady = libReady.then(async () => {
+  let all = []; try { all = await idbAll() } catch (e) { all = [] }
+  all.forEach(o => { if (o && o.id && o.mod === "af") AFL.h[o.id] = o });
+  const ix = ls.get("libro_af", { ids: [], act: null }) || { ids: [] };
+  (ix.ids || []).forEach(id => { if (!AFL.h[id]) { const o = ls.get("afp_" + id, null); if (o) AFL.h[id] = o } });
+  AFL.ids = (ix.ids || []).filter(id => AFL.h[id]);
+  Object.keys(AFL.h).forEach(id => { if (!AFL.ids.includes(id)) AFL.ids.push(id) });
+  AFL.act = AFL.h[ix.act] ? ix.act : (AFL.ids[0] || null);
+  AFL.ok = true;
+  if (S.form && !S.editing && !S.prueba) {
+    if (!AFL.h[S.form.id] && (afLlena(S.form) || !AFL.ids.length)) afAdoptar();
+    else if (AFL.act && AFL.act !== S.form.id) loadForm(AFL.h[AFL.act]);
+    else afAdoptar();
+  }
+  afBarRender();
+}).catch(e => { });
 </script>
 </body></html>
