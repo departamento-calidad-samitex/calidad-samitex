@@ -1913,7 +1913,7 @@ function pdfAF(r0,im){const r=afDer(r0),D=r.d||{},G={};FCAT.def.forEach(g=>G[g.k
  const ck=r.ck||{},M=MODULOS.af;
  let h=qHead("REPORTE DE AUDITORIA FINAL",M.cod,M.ver);
  h+=`<table class="q-nb" style="margin:2mm 0 1.5mm;font-size:6.8pt;font-weight:bold"><tr><td>PLANTA${qBox(r.proc==="PLANTA")}SERVICIO${qBox(r.proc!=="PLANTA")}</td><td>AUD. FINAL${qBox(r.tipo!=="REAUDITORIA")}REAUDITORIA${qBox(r.tipo==="REAUDITORIA")}</td><td>COSTURA${qBox(r.op==="COSTURA")}ACABADO${qBox(r.op==="ACABADO")}</td></tr></table>`;
- h+=qInf([[["CLIENTE:",r.cli,10],["OF / OC:",r.of,9],["FECHA:",dmy(r.fecha),8]],[["PROVEEDOR:",r.tal,10],["ARTICULO:",r.art,9],["AUDITOR:",r.aud,8]],[["DESCRIPCIÓN:",[r.lin,r.desc].filter(Boolean).join(" · "),10],["COLOR:",r.color,9]]]);
+ h+=qInf([[["CLIENTE:",r.cli,10],["OF / OC:",r.of,9],["FECHA:",dmy(r.fecha),8]],[["PROVEEDOR:",r.tal,10],["ARTICULO:",r.art,9],["AUDITOR:",afAudsTxt(r),8]],[["DESCRIPCIÓN:",[r.lin,r.desc].filter(Boolean).join(" · "),10],["COLOR:",r.color,9]]]);
  const plan=`<div style="text-align:center;font-weight:bold;font-size:6.4pt;letter-spacing:.1em;margin-top:1.5mm">PLAN DE MUESTREO : AQL 2.5 ESTÁNDAR.</div><table style="width:74%;margin:.8mm auto 0;font-size:6pt"><colgroup><col style="width:56%"><col></colgroup>${[["LOTE:",r.lote],["MUESTRA:",r.mue],...(r.r100?[["REVISIÓN:","AL 100 %"]]:[]),["DEF. MAYORES:",r.may],["DEF. MENORES:",r.men],["TOTAL DEFECTOS:",r.def],["% FALLAS:",r.fallas+"%"]].map(([k,v])=>`<tr style="height:3.4mm"><td class="q-r q-b" style="border-right:0">${k}</td><td class="q-b" style="font-size:7pt">${Q(v)}</td></tr>`).join("")}</table><div style="text-align:center;font-size:5.6pt;margin-top:.6mm">Mayor 2.5 Ac/Re: ${r.acM}/${r.reM} · Menor 4.0 Ac/Re: ${r.acm}/${r.rem}</div>
   <table style="width:84%;margin:1.2mm auto 0;font-size:5.6pt"><colgroup><col style="width:7%"><col><col style="width:10%"><col style="width:10%"><col style="width:12%"></colgroup><tr><td colspan="2" class="q-b" style="border:0">CHECKLIST</td><td style="border:0" class="q-b">☑</td><td style="border:0" class="q-b">☒</td><td style="border:0" class="q-b">OBS</td></tr>${CHECK.map((n,i)=>{const v=ck[i];return`<tr style="height:3mm"><td>${i+1}</td><td>${Q(n)}:</td><td class="q-b">${v==="OK"?"X":""}</td><td class="q-b">${v==="X"?"X":""}</td><td class="q-b">${v==="OBS"?"X":""}</td></tr>`}).join("")}</table>
   <table style="width:84%;margin:1.6mm auto 0;font-size:7pt"><colgroup><col><col style="width:5%"><col style="width:22%"></colgroup><tr style="height:4mm"><td class="q-b">APROBADO</td><td style="border:0"></td><td class="q-b" style="font-size:9pt">${r.rej?"":"X"}</td></tr><tr style="height:4mm"><td class="q-b">RECHAZADO</td><td style="border:0"></td><td class="q-b" style="font-size:9pt">${r.rej?"X":""}</td></tr></table>`;
@@ -3332,7 +3332,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v175";
+const APP_VER="cs-v176";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3342,6 +3342,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v176",f:"16/12/2026",it:[["adm","👥 <b>En Auditoría Final puedes poner varias auditoras, aunque firme una sola.</b> Debajo de la auditora de siempre sale «Otras auditoras que también auditaron»: las vas añadiendo de la lista y las quitas tocando su nombre. En el PDF salen todas juntas en «AUDITOR», y la firma y el nombre impreso debajo siguen siendo los de la primera, que es la que firma. En la columna AUDITOR del Excel, por ahora, va solo la que firma."]]},
  {v:"cs-v175",f:"16/12/2026",it:[[["adm","aud"],"📖 <b>Auditoría Final ya se puede llevar por hojas, como un libro.</b> Era el único formato que no lo tenía. Arriba del formulario salen las pestañas con las hojas abiertas, «＋ Nueva hoja» para empezar otra OF sin perder la de antes, y «Cerrar hoja» para botar la que no quieras (pide confirmar). También puedes deslizar de lado para pasar de una hoja a otra. Cada hoja se guarda sola en el equipo, así que si cierras la app siguen ahí. La hoja nueva ya trae planta/servicio, el tipo, costura/acabado, el cliente y el taller de la anterior. Al enviar un reporte, su hoja se cierra sola y te deja en la siguiente."]]},
  {v:"cs-v174",f:"16/12/2026",it:[[["adm","aud"],"🧹 <b>Al guardar un reporte, el formulario queda en blanco.</b> Antes se quedaban puestos el cliente, el taller o proveedor, la línea, la descripción y el tipo, y había que borrarlos a mano si el siguiente reporte era de otra cosa. Ahora no queda nada escrito del anterior: solo la fecha de hoy. Vale para los ocho formatos. Si quieres repetir los mismos datos en varias hojas, usa «＋ Nueva hoja»: ahí se siguen heredando el cliente y el proveedor."]]},
  {v:"cs-v173",f:"15/12/2026",it:[["adm","✍ <b>Arreglado: el selector «Firma del auditor de calidad» ya no desaparece.</b> En Auditoría Final a veces no salía, y había que recargar la app para que volviera. Se montaba solo al cargar el formulario; si al abrir la vista no se había montado, nadie lo volvía a intentar. Ahora se pone también cada vez que entras al formato."]]},
@@ -7335,5 +7336,59 @@ const afReady = libReady.then(async () => {
   }
   afBarRender();
 }).catch(e => { });
+
+/* ================= v176: varias auditoras en Auditoría Final, una sola firma =========
+   Karina: «necesito que en auditoria me de la facilidad de colocar de una a mas auditoras
+   pero solo firma una». Solo Auditoría Final, que fue lo que pidió.
+   La de arriba sigue siendo LA auditora: la que firma, la que manda al Excel y por la que
+   cada una ve «mis reportes» en su app. Las demás van aparte, en `auds`, que viaja dentro
+   del propio reporte (el servidor guarda el JSON entero), así que esto NO necesita tocar
+   el servidor: salen en el PDF, al lado del nombre de la que firma.
+   Lo de la columna del Excel es aparte y sí necesita servidor. */
+const afAudsTxt = r => [r && r.aud].concat((r && r.auds) || []).filter(Boolean).join(" / ");
+function audxGet() { const f = S.form; if (!f) return []; if (!Array.isArray(f.auds)) f.auds = []; return f.auds }
+function audxSync() {
+  const inp = $("fAud"); if (!inp) return;
+  const lab = inp.closest("label.fld") || inp.parentElement;
+  const on = !!(S.admin && !S.prueba && S.form && inp.dataset.audHecho);
+  let w = document.querySelector('[data-audx="1"]');
+  if (!on) { if (w) w.remove(); return }
+  if (!w) {
+    w = document.createElement("label"); w.className = "fld full"; w.dataset.audx = "1"; w.style.margin = "8px 0 0";
+    w.innerHTML = `<span>Otras auditoras que también auditaron</span><select></select>`
+      + `<div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px" data-audxl="1"></div>`
+      + `<small class="sub" style="display:block;margin-top:4px">Salen en el reporte junto a la primera. Firma solo la de arriba.</small>`;
+    lab.insertAdjacentElement("afterend", w);
+    w.querySelector("select").onchange = e => {
+      const n = up(e.target.value || ""); e.target.value = ""; if (!n) return;
+      const L = audxGet();
+      if (n === up(S.form.aud || "")) { toast("Esa ya es la auditora que firma."); return }
+      if (L.includes(n)) { toast("Esa auditora ya está puesta."); return }
+      L.push(n); saveDraft(); audxSync()
+    };
+    w.querySelector("[data-audxl]").addEventListener("click", e => {
+      const b = e.target.closest("[data-audxq]"); if (!b) return;
+      const L = audxGet(), i = L.indexOf(b.dataset.audxq); if (i >= 0) L.splice(i, 1);
+      saveDraft(); audxSync()
+    })
+  }
+  const pr = up(S.form.aud || ""), L0 = audxGet(), L = L0.filter(n => up(n) !== pr);
+  if (L.length !== L0.length) { S.form.auds = L; saveDraft() }
+  const s = w.querySelector("select");
+  if (document.activeElement !== s)
+    s.innerHTML = `<option value="">＋ Añadir auditora</option>`
+      + audLista("").filter(a => a !== pr && !L.includes(a)).map(a => `<option value="${esc(a)}">${esc(title(a))}</option>`).join("");
+  w.querySelector("[data-audxl]").innerHTML = L.length
+    ? L.map(n => `<button type="button" class="btn ghost sm" data-audxq="${esc(n)}">${esc(title(n))} ✕</button>`).join("")
+    : `<span class="sub">Ninguna más: solo ${esc(title(S.form.aud || "la de arriba"))}.</span>`;
+}
+{ const _amf = audMontarFinal; audMontarFinal = function () { const r = _amf.apply(this, arguments); try { audTraer().then(() => { try { audxSync() } catch (e) { } }) } catch (e) { } return r } }
+{ const _lfX = loadForm; loadForm = function (f) { _lfX.apply(this, arguments); try { audxSync() } catch (e) { } } }
+{ const _goX = go; go = function (t) { const r = _goX.apply(this, arguments); if (t === "form") setTimeout(() => { try { audxSync() } catch (e) { } }, 60); return r } }
+{ const _trX = toRecord; toRecord = function (f) {
+    const r = _trX.apply(this, arguments);
+    const L = (f && Array.isArray(f.auds) ? f.auds : []).filter(n => n && up(n) !== up((f && f.aud) || ""));
+    if (L.length) r.auds = L.slice(0, 6); else delete r.auds;
+    return r } }
 </script>
 </body></html>
