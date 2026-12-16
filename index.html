@@ -3332,7 +3332,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v176";
+const APP_VER="cs-v177";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3342,6 +3342,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v177",f:"16/12/2026",it:[[["adm","aud"],"✂ <b>Las tallas de Auditoría de Corte se eligen de un cuadro.</b> Tocas «Tallas» y sale el cuadro con todas las de esa hoja: camisería de la 14 a la 30, pantalón y falda de la 26 a la 60, sacos de la 30 a la 56. Marcas las que entraron al corte —las que quieras—, tocas «Listo» y quedan escritas en orden. Si necesitas una talla que no está en el cuadro, «✏ Escribir a mano» te deja el campo libre como antes. Los demás formatos no cambian."]]},
  {v:"cs-v176",f:"16/12/2026",it:[["adm","👥 <b>En Auditoría Final puedes poner varias auditoras, aunque firme una sola.</b> Debajo de la auditora de siempre sale «Otras auditoras que también auditaron»: las vas añadiendo de la lista y las quitas tocando su nombre. En el PDF salen todas juntas en «AUDITOR», y la firma y el nombre impreso debajo siguen siendo los de la primera, que es la que firma. En la columna AUDITOR del Excel, por ahora, va solo la que firma."]]},
  {v:"cs-v175",f:"16/12/2026",it:[[["adm","aud"],"📖 <b>Auditoría Final ya se puede llevar por hojas, como un libro.</b> Era el único formato que no lo tenía. Arriba del formulario salen las pestañas con las hojas abiertas, «＋ Nueva hoja» para empezar otra OF sin perder la de antes, y «Cerrar hoja» para botar la que no quieras (pide confirmar). También puedes deslizar de lado para pasar de una hoja a otra. Cada hoja se guarda sola en el equipo, así que si cierras la app siguen ahí. La hoja nueva ya trae planta/servicio, el tipo, costura/acabado, el cliente y el taller de la anterior. Al enviar un reporte, su hoja se cierra sola y te deja en la siguiente."]]},
  {v:"cs-v174",f:"16/12/2026",it:[[["adm","aud"],"🧹 <b>Al guardar un reporte, el formulario queda en blanco.</b> Antes se quedaban puestos el cliente, el taller o proveedor, la línea, la descripción y el tipo, y había que borrarlos a mano si el siguiente reporte era de otra cosa. Ahora no queda nada escrito del anterior: solo la fecha de hoy. Vale para los ocho formatos. Si quieres repetir los mismos datos en varias hojas, usa «＋ Nueva hoja»: ahí se siguen heredando el cliente y el proveedor."]]},
@@ -7390,5 +7391,58 @@ function audxSync() {
     const L = (f && Array.isArray(f.auds) ? f.auds : []).filter(n => n && up(n) !== up((f && f.aud) || ""));
     if (L.length) r.auds = L.slice(0, 6); else delete r.auds;
     return r } }
+
+/* ================= v177: las tallas se eligen de un cuadro, en Auditoría de Corte ====
+   Karina: «que salga un cuadro tipo esto con las tallas, desde 14 hasta 30 en camisas,
+   de 26 hasta 60 en pantalón, en sacos desde 30 hasta 56». El cuadro es el mismo que el
+   de «Elige el cliente», pero aquí se marcan varias: una auditoría de corte lleva la
+   curva entera. De uno en uno, como ella las tenía escritas (27,28,29,30…).
+   El rango sale del tipo de hoja de Corte (cam / sac / pan, que es pantalón y falda).
+   Solo Auditoría de Corte: los demás formatos no se tocan. Y queda «Escribir a mano»
+   por si alguna vez hay una talla fuera del rango. */
+const TALLAS_RANGO = { cam: [14, 30, "Camisería"], sac: [30, 56, "Sacos"], pan: [26, 60, "Pantalón y falda"] };
+const tallasDe = sub => { const r = TALLAS_RANGO[sub] || TALLAS_RANGO.cam, L = []; for (let i = r[0]; i <= r[1]; i++) L.push(String(i)); return L };
+const tallasLeer = v => String(v || "").split(/[^0-9.]+/).filter(Boolean);
+const tallasTxt = L => L.slice().sort((a, b) => Number(a) - Number(b)).join(",");
+function tallasPicker(el) {
+  if ($("tallaPick")) return;
+  const sub = (S.mf && S.mf.sub) || "cam", r = TALLAS_RANGO[sub] || TALLAS_RANGO.cam, L = tallasDe(sub);
+  let sel = tallasLeer(el.value);
+  const d = document.createElement("div"); d.className = "okdlg"; d.id = "tallaPick";
+  d.setAttribute("role", "dialog"); d.setAttribute("aria-modal", "true");
+  d.innerHTML = `<div class="okbox" style="text-align:left;max-height:90vh;display:flex;flex-direction:column;gap:8px">
+    <h3 style="margin:0">Elige las tallas</h3>
+    <p class="sub" style="margin:0">${esc(r[2])} · de la ${r[0]} a la ${r[1]}. Toca las que entraron al corte.</p>
+    <div id="tallaPickL" style="overflow:auto;max-height:50vh;display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px"></div>
+    <p class="sub" id="tallaPickS" style="margin:0"></p>
+    <button type="button" class="btn block" data-tpok="1">Listo</button>
+    <button type="button" class="btn ghost block" data-tpcl="1">Quitar todas</button>
+    <button type="button" class="btn ghost block" data-tpo="1">✏ Escribir a mano</button>
+    <button type="button" class="btn ghost block" data-tpx="1">Cerrar</button></div>`;
+  document.body.appendChild(d);
+  const pinta = () => {
+    $("tallaPickL").innerHTML = L.map(t => `<button type="button" class="btn sm${sel.includes(t) ? " gold" : " ghost"}" data-tpv="${esc(t)}">${esc(t)}</button>`).join("");
+    $("tallaPickS").textContent = sel.length ? "Elegidas: " + tallasTxt(sel) : "Ninguna elegida todavía.";
+  };
+  pinta();
+  d.addEventListener("click", e => {
+    const v = e.target.closest("[data-tpv]");
+    if (v) { const t = v.dataset.tpv, i = sel.indexOf(t); if (i >= 0) sel.splice(i, 1); else sel.push(t); pinta(); return }
+    if (e.target.closest("[data-tpcl]")) { sel = []; pinta(); return }
+    if (e.target.closest("[data-tpok]")) {
+      el.value = tallasTxt(sel);
+      el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true }));
+      d.remove(); toast(sel.length ? "Tallas: " + el.value : "Sin tallas"); return
+    }
+    if (e.target.closest("[data-tpo]")) { d.remove(); el._libre = 1; setTimeout(() => { try { el.focus() } catch (x) { } }, 50); return }
+    if (e.target.closest("[data-tpx]")) d.remove()
+  })
+}
+const tallaEs = el => !!(el && el.dataset && el.dataset.c === "tallas" && S.mf && S.mf.mod === "corte" && !el.readOnly && !el.disabled);
+document.addEventListener("focusin", e => {
+  const el = e.target; if (!tallaEs(el) || el._libre) return;
+  el.blur(); setTimeout(() => tallasPicker(el), 0)
+}, true);
+document.addEventListener("focusout", e => { const el = e.target; if (tallaEs(el) && el._libre) setTimeout(() => { if (document.activeElement !== el) el._libre = 0 }, 400) }, true);
 </script>
 </body></html>
