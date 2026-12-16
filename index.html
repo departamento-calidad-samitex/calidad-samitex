@@ -3332,7 +3332,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v178";
+const APP_VER="cs-v179";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3342,6 +3342,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v179",f:"16/12/2026",it:[["todos","✨ <b>La app se ve más moderna, con los mismos colores de siempre.</b> No cambió ni un azul ni un dorado: lo que cambia es la forma. Las tarjetas tienen las esquinas más suaves y una sombra en vez de la línea dura, cada título lleva su barrita dorada, los campos son más cómodos y se marcan en azul al escribir, y los botones tienen relieve y se hunden al tocarlos. La barra de arriba y la de abajo quedaron translúcidas. Nada de esto cambia los reportes ni los PDF: es solo cómo se ve."]]},
  {v:"cs-v178",f:"16/12/2026",it:[[["adm","aud"],"🧵 <b>La composición de la tela se arma en un cuadro.</b> En Auditoría de Corte tocas «Composición» y eliges las fibras de la lista; a cada una le pones su porcentaje y el cuadro va sumando: te avisa si falta para llegar a 100 o si te pasas. Al dar «Listo» queda escrita como «70% LANA / 30% POLIÉSTER». Si la fibra no está en la lista, «✏ Otra…» te deja escribirla, y «✏ Escribir a mano» te devuelve el campo libre de antes. Avisa, pero no te bloquea: puedes guardar igual."]]},
  {v:"cs-v177",f:"16/12/2026",it:[[["adm","aud"],"✂ <b>Las tallas de Auditoría de Corte se eligen de un cuadro.</b> Tocas «Tallas» y sale el cuadro con todas las de esa hoja: camisería de la 14 a la 30, pantalón y falda de la 26 a la 60, sacos de la 30 a la 56. Marcas las que entraron al corte —las que quieras—, tocas «Listo» y quedan escritas en orden. Si necesitas una talla que no está en el cuadro, «✏ Escribir a mano» te deja el campo libre como antes. Los demás formatos no cambian."]]},
  {v:"cs-v176",f:"16/12/2026",it:[["adm","👥 <b>En Auditoría Final puedes poner varias auditoras, aunque firme una sola.</b> Debajo de la auditora de siempre sale «Otras auditoras que también auditaron»: las vas añadiendo de la lista y las quitas tocando su nombre. En el PDF salen todas juntas en «AUDITOR», y la firma y el nombre impreso debajo siguen siendo los de la primera, que es la que firma. En la columna AUDITOR del Excel, por ahora, va solo la que firma."]]},
@@ -7528,5 +7529,45 @@ function compPicker(el) {
 const compEs = el => !!(el && el.dataset && el.dataset.c === "comp" && S.mf && S.mf.mod === "corte" && !el.readOnly && !el.disabled);
 document.addEventListener("focusin", e => { const el = e.target; if (!compEs(el) || el._libre) return; el.blur(); setTimeout(() => compPicker(el), 0) }, true);
 document.addEventListener("focusout", e => { const el = e.target; if (compEs(el) && el._libre) setTimeout(() => { if (document.activeElement !== el) el._libre = 0 }, 400) }, true);
+
+/* ================= v179: la app, más moderna, con los mismos colores ================
+   Karina: «dale un tema mas bonito manteniendo su colores que se vea moderno».
+   No se toca ni un color de la marca: siguen el azul, el dorado y los mismos tonos de
+   fondo. Lo que cambia es la forma: esquinas más suaves, sombras en vez de líneas duras,
+   botones con relieve, campos más cómodos y los títulos con su barrita dorada. Solo es
+   apariencia: ni una medida de la hoja, ni un campo, ni un PDF. Si no gusta, se quita
+   borrando este bloque. */
+document.head.insertAdjacentHTML("beforeend", `<style id="v179">
+:root{--ra:12px;--rb:16px;--som:0 1px 2px rgba(10,16,48,.06),0 6px 18px -8px rgba(10,16,48,.18);--som2:0 2px 6px rgba(10,16,48,.08),0 18px 36px -18px rgba(10,16,48,.35)}
+:root[data-theme="dark"],:root:not([data-theme="light"]){--som:0 1px 2px rgba(0,0,0,.35),0 8px 22px -12px rgba(0,0,0,.6);--som2:0 3px 10px rgba(0,0,0,.4),0 22px 44px -20px rgba(0,0,0,.75)}
+.card{border-radius:var(--rb);border-color:color-mix(in srgb,var(--line) 70%,transparent);box-shadow:var(--som);padding:16px}
+.card>h3{display:flex;align-items:center;gap:9px;letter-spacing:.01em}
+.card>h3::before{content:"";flex:none;width:4px;height:1.05em;border-radius:99px;background:linear-gradient(var(--gold),var(--gold-ink))}
+.note{border-radius:var(--ra);line-height:1.45}
+.pill,.role{border-radius:999px}
+input,select,textarea{border-radius:var(--ra);padding:11px 12px;border-color:color-mix(in srgb,var(--base) 75%,transparent);transition:border-color .15s,box-shadow .15s,background .15s}
+input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent);outline:none}
+input:focus-visible,select:focus-visible,textarea:focus-visible{outline:none}
+.fld>span{letter-spacing:.07em}
+.btn{border-radius:var(--ra);box-shadow:var(--som);transition:box-shadow .15s,transform .08s,filter .15s}
+.btn:not(.ghost):not(:disabled){background-image:linear-gradient(180deg,rgba(255,255,255,.14),rgba(0,0,0,.06))}
+.btn.ghost{box-shadow:none;border-color:color-mix(in srgb,var(--base) 70%,transparent)}
+.btn:not(:disabled):hover{filter:brightness(1.05)}
+.btn:not(:disabled):active{transform:translateY(1px);box-shadow:none}
+.btn:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.seg{border-radius:var(--ra);border-color:color-mix(in srgb,var(--base) 75%,transparent);overflow:hidden}
+.seg button{transition:background .15s,color .15s}
+.proc{border-radius:var(--rb);box-shadow:var(--som)}
+.proc:hover{box-shadow:var(--som2)}
+nav.tabs{background:color-mix(in srgb,var(--surface) 88%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top-color:color-mix(in srgb,var(--line) 70%,transparent)}
+nav.tabs button[aria-selected=true]::before{border-radius:0 0 99px 99px;width:32px}
+.top{backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);background:color-mix(in srgb,var(--surface) 92%,transparent)}
+.logo{border-radius:10px}
+.okbox{border-radius:var(--rb);box-shadow:var(--som2)}
+.sig canvas{border-radius:var(--ra)}
+*::-webkit-scrollbar{width:8px;height:8px}
+*::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--base) 70%,transparent);border-radius:99px}
+@media (prefers-reduced-motion:reduce){.btn,input,select,textarea,.seg button{transition:none}.btn:not(:disabled):active{transform:none}}
+</style>`);
 </script>
 </body></html>
