@@ -1398,7 +1398,7 @@ const FORMS={
   ["campos","Datos del corte",[["cli","Cliente"],["prov","Proveedor"],["desc","Descripción"],["tp","Tipo de prenda"],["of","O.F / OC"],["art","Artículo"],["color","Color"],["ent","Entalle"],["fecha","Fecha","fecha"],["aud","Auditor","aud"],["comp","Composición"],["tallas","Tallas"]]],
   ["tabla","Defectos encontrados","df",12,[["cod","Cód. defecto","def","CR"],["def","Defecto","auto"],["cant","Cant. defecto","num"],["obs","Observaciones"]]],
   ["check","Checklist de piezas de prenda","pz","PZ"],["check","Checklist de avíos","av","AV"],
-  ["muestreo","Muestreo · AQL 2.5 mayor / 4.0 menor"],["res","Resultado",["APROBADO","RECHAZADO"]],["obs","Comentarios","obs",5],["firmas",[["A","Auditor de calidad"]]]/* v181: sin la firma del jefe de corte */],
+  ["muestreo","Muestreo · AQL 2.5 mayor / 4.0 menor"],["res","Resultado",["APROBADO","RECHAZADO"]],/* v183: fotos, como en los demas formatos */["fotos","Fotos de defectos u observaciones",6],["obs","Comentarios","obs",5],["firmas",[["A","Auditor de calidad"]]]/* v181: sin la firma del jefe de corte */],
  segundas:[["campos","Datos",[["fecha","Fecha","fecha"],["lin","Línea"],["aud","Auditor","aud"],["proc","Procedencia"]]],["op","Origen","org",["PLANTA","SERVICIO EXTERNO","IMPORTACIÓN"]],
   ["tabla","Prendas de segunda","sg",29,[["art","Artículo"],["marca","Marca"],["oc","O/C"],["cant","Cant. total","num"],["color","Color"],["talla","Talla"],["falla","Tipo de segunda (elige uno)","falla3"],["obs","Observación"],["zona","Zona"]]],
   ["firmas",[["A","Auditor de aseg. de calidad"]]]],
@@ -1874,7 +1874,8 @@ function pdfCorte(r,im){const f=r.f,c=f.c,C=CORTE[f.sub||"cam"],R=rowsDe(f,"df")
  h+=`<div style="display:flex;gap:1.5mm;align-items:flex-start"><div style="width:47%">${pzt}</div><div style="width:21%">${avt}</div><div style="width:32%">${mt}</div></div><div class="q-gap"></div>`;
  h+=`<table style="font-size:7pt"><tr><th style="width:6%">IT</th><th>COMENTARIOS</th></tr>${Array.from({length:5},(_,i)=>`<tr style="height:4.6mm"><td>${i+1}.</td><td class="q-l">${Q((f.obs||{})[i]||"")}</td></tr>`).join("")}</table>`;
  h+=qSig([["AUDITOR DE CALIDAD","A",r.aud],["JEFATURA DE CALIDAD","VB"],["GERENCIA PRODUCCIÓN","GP"]],im,qVB(r));
- return[pagina(h)]}
+ /* v183: la hoja de fotos, como en los demas formatos */
+ const pg=[pagina(h)];if(im&&im.fotos&&im.fotos.length)pg.push(pagina(qFotos(r,im,"FOTOS DE DEFECTOS U OBSERVACIONES")));return pg}
 /* ---- SEGUNDAS ---- */
 function pdfSegundas(r,im){const f=r.f,c=f.c,R=rowsDe(f,"sg"),M=MODULOS.segundas;
  let h=qHead(M.t,M.cod,M.ver,"SAMITEX · GESTIÓN DE CALIDAD")+'<div class="q-gap"></div>';
@@ -3332,7 +3333,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v182";
+const APP_VER="cs-v183";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3342,6 +3343,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v183",f:"17/12/2026",it:[["aud","📷 <b>Auditoría de Corte ya acepta fotos.</b> Entre «Resultado» y «Comentarios» tienes «Agregar foto»: hasta 6, con la cámara o de la galería, y debajo de cada una escribes qué defecto u observación muestra. Salen en una hoja aparte del reporte, con su pie de foto, igual que en Telas y Avíos."]]},
  {v:"cs-v182",f:"17/12/2026",it:[["aud","⏸ <b>En Auditoría de Corte puedes dejar la auditoría pendiente.</b> Si falta un dato para cerrar (un resultado, un avío, una respuesta del taller), toca «⏸ Pendiente», escribe qué falta y la hoja se queda en tu celular: <b>no se envía nada</b> y puedes cambiar lo que quieras sin pedir permiso a nadie. Cada vez que anotes una actualización queda la fecha y la hora de cuando la escribiste. Cuando ya esté todo, toca «✅ OF cerrada · guardar»: se guarda y se envía como siempre, y el historial del pendiente se va con el reporte en los comentarios, así que sale en el PDF y en el Excel. Desde ese momento, para corregir necesitas la autorización de la administradora, como en el resto de formatos."]]},
  {v:"cs-v181",f:"17/12/2026",it:[["aud","📏 <b>Las tallas de Corte ya van de media en media.</b> El cuadro ahora trae 14 · 14 1/2 · 15 · 15 1/2 y así hasta el final, en camisería, sacos y pantalón. Si ya tenías escrito «14½» o «14.5», se entiende igual, y al guardar se ordenan de menor a mayor contando la media."],["todos","✍ <b>En Auditoría de Corte ya no se pide la firma del jefe de corte.</b> Quedan la del auditor de calidad en la app, y en el reporte la jefatura de calidad y la gerencia de producción."]]},
  {v:"cs-v180",f:"16/12/2026",it:[[["adm","aud"],"🧾 <b>En Auditoría Final ya puedes poner más de una OF y más de un artículo.</b> Debajo de la O.F sale «＋ Añadir otra OF»: escribes la siguiente, tocas Enter y se suma a la que ya tenías. La primera manda, como siempre; cada OF que añades después <b>llena solo lo que esté vacío</b>, sin pisar lo que ya pusiste, y el artículo se va juntando («PXI473 / ABC999»). También puedes escribirlas tú separadas por coma: antes te avisaba de que esa OF no estaba en el programa, y ahora busca cada una por su cuenta. Los demás formatos no cambian."]]},
