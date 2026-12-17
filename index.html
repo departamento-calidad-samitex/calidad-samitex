@@ -3332,7 +3332,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v181";
+const APP_VER="cs-v182";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3342,6 +3342,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v182",f:"17/12/2026",it:[["aud","⏸ <b>En Auditoría de Corte puedes dejar la auditoría pendiente.</b> Si falta un dato para cerrar (un resultado, un avío, una respuesta del taller), toca «⏸ Pendiente», escribe qué falta y la hoja se queda en tu celular: <b>no se envía nada</b> y puedes cambiar lo que quieras sin pedir permiso a nadie. Cada vez que anotes una actualización queda la fecha y la hora de cuando la escribiste. Cuando ya esté todo, toca «✅ OF cerrada · guardar»: se guarda y se envía como siempre, y el historial del pendiente se va con el reporte en los comentarios, así que sale en el PDF y en el Excel. Desde ese momento, para corregir necesitas la autorización de la administradora, como en el resto de formatos."]]},
  {v:"cs-v181",f:"17/12/2026",it:[["aud","📏 <b>Las tallas de Corte ya van de media en media.</b> El cuadro ahora trae 14 · 14 1/2 · 15 · 15 1/2 y así hasta el final, en camisería, sacos y pantalón. Si ya tenías escrito «14½» o «14.5», se entiende igual, y al guardar se ordenan de menor a mayor contando la media."],["todos","✍ <b>En Auditoría de Corte ya no se pide la firma del jefe de corte.</b> Quedan la del auditor de calidad en la app, y en el reporte la jefatura de calidad y la gerencia de producción."]]},
  {v:"cs-v180",f:"16/12/2026",it:[[["adm","aud"],"🧾 <b>En Auditoría Final ya puedes poner más de una OF y más de un artículo.</b> Debajo de la O.F sale «＋ Añadir otra OF»: escribes la siguiente, tocas Enter y se suma a la que ya tenías. La primera manda, como siempre; cada OF que añades después <b>llena solo lo que esté vacío</b>, sin pisar lo que ya pusiste, y el artículo se va juntando («PXI473 / ABC999»). También puedes escribirlas tú separadas por coma: antes te avisaba de que esa OF no estaba en el programa, y ahora busca cada una por su cuenta. Los demás formatos no cambian."]]},
  {v:"cs-v179",f:"16/12/2026",it:[["todos","✨ <b>La app se ve más moderna, con los mismos colores de siempre.</b> No cambió ni un azul ni un dorado: lo que cambia es la forma. Las tarjetas tienen las esquinas más suaves y una sombra en vez de la línea dura, cada título lleva su barrita dorada, los campos son más cómodos y se marcan en azul al escribir, y los botones tienen relieve y se hunden al tocarlos. La barra de arriba y la de abajo quedaron translúcidas. Nada de esto cambia los reportes ni los PDF: es solo cómo se ve."]]},
@@ -7706,5 +7707,102 @@ tallasPicker = function (el) {
     if (e.target.closest("[data-tpx]")) d.remove()
   })
 };
+
+/* ================= v182: la auditoría de Corte puede quedar pendiente ===============
+   Karina: «la auditora puede dejar su auditoria en pendiente hasta esperar su ultima
+   actualizacion de algun faltante, así mismo ella podrá corregir sin solicitar
+   autorización, solo registrando lo último como historial de la fecha de entrega del
+   pendiente, o sea cuando escribió; así mismo créale un botón que diga OF cerrada, de
+   esa manera ella pueda cerrar su corte».
+   Mientras la hoja está pendiente NO se manda nada: se queda en su celular, ella la
+   cambia las veces que quiera sin pedir permiso a nadie, y cada vez que anota lo que
+   falta queda la fecha y la hora de cuando lo escribió. Al tocar «OF cerrada» se guarda
+   y se envía como siempre, y el historial se va con el reporte en una línea de los
+   comentarios, así que sale en el PDF y en el Excel sin tocar ni el uno ni el otro.
+   Desde ese momento manda la regla de siempre: para corregir hace falta la autorización
+   de la administradora (v5). Solo en Auditoría de Corte. */
+const pendEs = () => !!(S.mf && S.mf.mod === "corte" && !S.mfEdit && !S.prueba);
+const pendList = f => Array.isArray(f && f.pend) ? f.pend : [];
+const pendFecha = () => { const d = new Date(), z = n => String(n).padStart(2, "0"); return `${z(d.getDate())}/${z(d.getMonth() + 1)} ${z(d.getHours())}:${z(d.getMinutes())}` };
+const pendLinea = f => pendList(f).length ? "PENDIENTE · " + pendList(f).map(p => p.t + " " + p.x).join(" · ") : "";
+function pendPedir(t, sub, ph) {
+  return new Promise(res => {
+    const d = document.createElement("div"); d.className = "okdlg";
+    d.setAttribute("role", "dialog"); d.setAttribute("aria-modal", "true");
+    d.innerHTML = `<div class="okbox" style="text-align:left"><h3 style="margin:0 0 6px">${esc(t)}</h3>
+      <p class="sub" style="margin:0 0 8px">${esc(sub)}</p>
+      <input id="pendIn" placeholder="${esc(ph || "")}" style="margin-bottom:10px">
+      <button type="button" class="btn block" data-pok="1">Anotar</button>
+      <button type="button" class="btn ghost block" data-pno="1">Cancelar</button></div>`;
+    document.body.appendChild(d);
+    const inp = d.querySelector("#pendIn");
+    setTimeout(() => { try { inp.focus() } catch (e) { } }, 40);
+    const fin = v => { d.remove(); res(v) };
+    inp.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); const v = inp.value.trim(); if (v) fin(v) } });
+    d.addEventListener("click", e => {
+      if (e.target.closest("[data-pok]")) { const v = inp.value.trim(); if (v) fin(v); return }
+      if (e.target.closest("[data-pno]")) fin(null)
+    })
+  })
+}
+async function pendAnotar(primera) {
+  if (!pendEs()) return;
+  const x = await pendPedir(primera ? "Dejar la auditoría pendiente" : "Anotar una actualización",
+    primera ? "Escribe qué falta para poder cerrarla. Queda con la fecha y la hora de hoy."
+      : "Escribe lo último que pasó con el pendiente. Se añade al historial con la fecha y la hora de ahora.",
+    primera ? "Ej.: falta el resultado de encogimiento" : "Ej.: llegó el resultado, conforme");
+  if (!x) return;
+  const f = S.mf; f.pend = pendList(f).concat([{ t: pendFecha(), x }]);
+  delete f._pendEsc;
+  try { saveMF() } catch (e) { }
+  pendCard();
+  if (primera) { toast("Auditoría pendiente guardada en tu celular."); go("home") }
+  else toast("Anotado: " + x)
+}
+/* la tarjeta con el historial, arriba del formato */
+function pendCard() {
+  const body = $("mfBody"); if (!body) return;
+  let c = document.querySelector("#pendCard");
+  if (!pendEs() || !pendList(S.mf).length) { if (c) c.remove(); return }
+  if (!c) { c = document.createElement("div"); c.className = "card"; c.id = "pendCard"; body.insertAdjacentElement("afterbegin", c) }
+  else if (c.parentElement !== body || body.firstElementChild !== c) body.insertAdjacentElement("afterbegin", c);
+  c.innerHTML = `<div class="hd"><h3>⏸ Auditoría pendiente</h3><span class="pill wait">Sin cerrar</span></div>
+    <p class="sub" style="margin:0">Esta hoja todavía no se ha enviado. Puedes cambiar lo que quieras sin pedir permiso. Al cerrarla, este historial se va con el reporte.</p>
+    <div style="display:flex;flex-direction:column;gap:4px">${pendList(S.mf).map(p => `<div style="font-size:13px"><b>${esc(p.t)}</b> · ${esc(p.x)}</div>`).join("")}</div>
+    <button type="button" class="btn ghost sm" data-pendmas="1">＋ Anotar actualización</button>`;
+}
+/* el botón de dejarla pendiente y el nombre del botón de cerrar */
+function pendBtnSync() {
+  const sv = $("mfSave"); if (!sv) return;
+  let b = $("mfPend");
+  if (!pendEs()) { if (b) b.hidden = true;
+    /* v182: en los demas formatos el boton vuelve a llamarse como siempre */
+    if (/OF cerrada/.test(sv.textContent)) sv.textContent = S.mfEdit ? "Guardar corrección" : "Guardar reporte";
+    return }
+  if (!b) {
+    sv.closest(".row").insertAdjacentHTML("afterbegin", `<button type="button" class="btn ghost" id="mfPend" style="flex:none">⏸ Pendiente</button>`);
+    b = $("mfPend"); b.onclick = () => pendAnotar(true)
+  }
+  b.hidden = false;
+  if (!/Armando|Enviando|…/.test(sv.textContent)) sv.textContent = "✅ OF cerrada · guardar";
+}
+{ const _rmP = renderMF; renderMF = function () { const r = _rmP.apply(this, arguments); try { pendCard(); pendBtnSync() } catch (e) { } return r } }
+{ const _goP = go; go = function (t) { const r = _goP.apply(this, arguments); if (t === "mod") setTimeout(() => { try { pendCard(); pendBtnSync() } catch (e) { } }, 60); return r } }
+document.addEventListener("click", e => { if (e.target.closest && e.target.closest("[data-pendmas]")) pendAnotar(false) });
+/* al cerrar la OF, el historial se escribe en los comentarios del reporte */
+function pendAObs(f) {
+  const L = pendLinea(f); if (!L || f._pendEsc) return;
+  f.obs = f.obs || {};
+  let i = 0; while (String(f.obs[i] == null ? "" : f.obs[i]).trim()) i++;
+  if (i >= 12) { i = 11; f.obs[i] = String(f.obs[i] || "").slice(0, 120) }
+  f.obs[i] = L; f._pendEsc = 1;
+  const inp = document.querySelector(`#mfBody [data-o="${i}"]`); if (inp) inp.value = L;
+  try { saveMF() } catch (e) { }
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest && e.target.closest("#mfSave");
+  if (!b || !pendEs()) return;
+  try { pendAObs(S.mf) } catch (x) { }
+}, true);
 </script>
 </body></html>
