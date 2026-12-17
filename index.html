@@ -1398,7 +1398,7 @@ const FORMS={
   ["campos","Datos del corte",[["cli","Cliente"],["prov","Proveedor"],["desc","Descripción"],["tp","Tipo de prenda"],["of","O.F / OC"],["art","Artículo"],["color","Color"],["ent","Entalle"],["fecha","Fecha","fecha"],["aud","Auditor","aud"],["comp","Composición"],["tallas","Tallas"]]],
   ["tabla","Defectos encontrados","df",12,[["cod","Cód. defecto","def","CR"],["def","Defecto","auto"],["cant","Cant. defecto","num"],["obs","Observaciones"]]],
   ["check","Checklist de piezas de prenda","pz","PZ"],["check","Checklist de avíos","av","AV"],
-  ["muestreo","Muestreo · AQL 2.5 mayor / 4.0 menor"],["res","Resultado",["APROBADO","RECHAZADO"]],["obs","Comentarios","obs",5],["firmas",[["A","Auditor de calidad"],["T","Jefe de corte"]]]],
+  ["muestreo","Muestreo · AQL 2.5 mayor / 4.0 menor"],["res","Resultado",["APROBADO","RECHAZADO"]],["obs","Comentarios","obs",5],["firmas",[["A","Auditor de calidad"]]]/* v181: sin la firma del jefe de corte */],
  segundas:[["campos","Datos",[["fecha","Fecha","fecha"],["lin","Línea"],["aud","Auditor","aud"],["proc","Procedencia"]]],["op","Origen","org",["PLANTA","SERVICIO EXTERNO","IMPORTACIÓN"]],
   ["tabla","Prendas de segunda","sg",29,[["art","Artículo"],["marca","Marca"],["oc","O/C"],["cant","Cant. total","num"],["color","Color"],["talla","Talla"],["falla","Tipo de segunda (elige uno)","falla3"],["obs","Observación"],["zona","Zona"]]],
   ["firmas",[["A","Auditor de aseg. de calidad"]]]],
@@ -1873,7 +1873,7 @@ function pdfCorte(r,im){const f=r.f,c=f.c,C=CORTE[f.sub||"cam"],R=rowsDe(f,"df")
   <table style="font-size:5.2pt;margin-top:1.5mm"><colgroup><col style="width:13%"><col style="width:37%"><col style="width:13%"><col style="width:37%"></colgroup><tr><th colspan="4">CORTE (CR)</th></tr><tr><th>COD.</th><th>DEFECTO</th><th>COD.</th><th>DEFECTO</th></tr>${Array.from({length:per},(_,i)=>`<tr style="height:2.95mm">${[0,1].map(j=>{const x=cr[j*per+i];return x?`<td style="width:13%">${x[0]}</td><td style="font-size:4.8pt">${Q(x[1])}</td>`:"<td></td><td></td>"}).join("")}</tr>`).join("")}</table>`;
  h+=`<div style="display:flex;gap:1.5mm;align-items:flex-start"><div style="width:47%">${pzt}</div><div style="width:21%">${avt}</div><div style="width:32%">${mt}</div></div><div class="q-gap"></div>`;
  h+=`<table style="font-size:7pt"><tr><th style="width:6%">IT</th><th>COMENTARIOS</th></tr>${Array.from({length:5},(_,i)=>`<tr style="height:4.6mm"><td>${i+1}.</td><td class="q-l">${Q((f.obs||{})[i]||"")}</td></tr>`).join("")}</table>`;
- h+=qSig([["AUDITOR DE CALIDAD","A",r.aud],["JEFE DE CORTE","T"],["JEFATURA DE CALIDAD","VB"],["GERENCIA PRODUCCIÓN","GP"]],im,qVB(r));
+ h+=qSig([["AUDITOR DE CALIDAD","A",r.aud],["JEFATURA DE CALIDAD","VB"],["GERENCIA PRODUCCIÓN","GP"]],im,qVB(r));
  return[pagina(h)]}
 /* ---- SEGUNDAS ---- */
 function pdfSegundas(r,im){const f=r.f,c=f.c,R=rowsDe(f,"sg"),M=MODULOS.segundas;
@@ -3332,7 +3332,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v180";
+const APP_VER="cs-v181";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3342,6 +3342,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v181",f:"17/12/2026",it:[["aud","📏 <b>Las tallas de Corte ya van de media en media.</b> El cuadro ahora trae 14 · 14 1/2 · 15 · 15 1/2 y así hasta el final, en camisería, sacos y pantalón. Si ya tenías escrito «14½» o «14.5», se entiende igual, y al guardar se ordenan de menor a mayor contando la media."],["todos","✍ <b>En Auditoría de Corte ya no se pide la firma del jefe de corte.</b> Quedan la del auditor de calidad en la app, y en el reporte la jefatura de calidad y la gerencia de producción."]]},
  {v:"cs-v180",f:"16/12/2026",it:[[["adm","aud"],"🧾 <b>En Auditoría Final ya puedes poner más de una OF y más de un artículo.</b> Debajo de la O.F sale «＋ Añadir otra OF»: escribes la siguiente, tocas Enter y se suma a la que ya tenías. La primera manda, como siempre; cada OF que añades después <b>llena solo lo que esté vacío</b>, sin pisar lo que ya pusiste, y el artículo se va juntando («PXI473 / ABC999»). También puedes escribirlas tú separadas por coma: antes te avisaba de que esa OF no estaba en el programa, y ahora busca cada una por su cuenta. Los demás formatos no cambian."]]},
  {v:"cs-v179",f:"16/12/2026",it:[["todos","✨ <b>La app se ve más moderna, con los mismos colores de siempre.</b> No cambió ni un azul ni un dorado: lo que cambia es la forma. Las tarjetas tienen las esquinas más suaves y una sombra en vez de la línea dura, cada título lleva su barrita dorada, los campos son más cómodos y se marcan en azul al escribir, y los botones tienen relieve y se hunden al tocarlos. La barra de arriba y la de abajo quedaron translúcidas. Nada de esto cambia los reportes ni los PDF: es solo cómo se ve."]]},
  {v:"cs-v178",f:"16/12/2026",it:[[["adm","aud"],"🧵 <b>La composición de la tela se arma en un cuadro.</b> En Auditoría de Corte tocas «Composición» y eliges las fibras de la lista; a cada una le pones su porcentaje y el cuadro va sumando: te avisa si falta para llegar a 100 o si te pasas. Al dar «Listo» queda escrita como «70% LANA / 30% POLIÉSTER». Si la fibra no está en la lista, «✏ Otra…» te deja escribirla, y «✏ Escribir a mano» te devuelve el campo libre de antes. Avisa, pero no te bloquea: puedes guardar igual."]]},
@@ -7653,5 +7654,57 @@ function ofMasSync() {
 { const _lfO = loadForm; loadForm = function (f) { _lfO.apply(this, arguments); try { ofMasSync() } catch (e) { } } }
 { const _goO = go; go = function (t) { const r = _goO.apply(this, arguments); if (t === "form") setTimeout(() => { try { ofMasSync() } catch (e) { } }, 60); return r } }
 document.addEventListener("input", e => { if (e.target && e.target.id === "fOf") try { ofMasSync() } catch (x) { } }, true);
+
+/* ================= v181: las tallas van en pulgadas, de media en media =============
+   Karina: «las tallas que en la lista sean en pulgadas, recuerda que son ejemplo 14,
+   14 1/2, así sucesivamente para todas».
+   El cuadro de v177 solo daba las enteras. Ahora entre cada dos enteras va su media:
+   14 · 14 1/2 · 15 · 15 1/2 … en los tres formatos (camisería, sacos y pantalón).
+   Se entiende lo ya escrito, venga como «14 1/2», «14½» o «14.5», y al guardarlas se
+   ordenan de menor a mayor contando la media. El campo sigue siendo texto: «14,14 1/2». */
+const tallaMedia = v => String(v == null ? "" : v).replace(/½/g, " 1/2").replace(/\s+/g, " ").trim();
+function tallaN(v) {                                   /* «14 1/2» → 14.5, para ordenar */
+  const s = tallaMedia(v), m = s.match(/^(\d+(?:[.,]\d+)?)(?:\s*1\/2)?$/);
+  if (!m) return NaN;
+  return Number(String(m[1]).replace(",", ".")) + (/1\/2\s*$/.test(s) ? .5 : 0)
+}
+const tallaTxt1 = n => (n % 1 ? (Math.floor(n) + " 1/2") : String(n));
+const tallasDeM = sub => { const r = TALLAS_RANGO[sub] || TALLAS_RANGO.cam, L = []; for (let i = r[0]; i <= r[1]; i += .5) L.push(tallaTxt1(i)); return L };
+const tallasLeerM = v => tallaMedia(v).split(/\s*[,;]\s*|\s{2,}/).map(x => x.trim()).filter(x => !isNaN(tallaN(x))).map(x => tallaTxt1(tallaN(x)));
+const tallasTxtM = L => L.slice().sort((a, b) => tallaN(a) - tallaN(b)).join(",");
+tallasPicker = function (el) {
+  if ($("tallaPick")) return;
+  const sub = (S.mf && S.mf.sub) || "cam", r = TALLAS_RANGO[sub] || TALLAS_RANGO.cam, L = tallasDeM(sub);
+  let sel = tallasLeerM(el.value);
+  const d = document.createElement("div"); d.className = "okdlg"; d.id = "tallaPick";
+  d.setAttribute("role", "dialog"); d.setAttribute("aria-modal", "true");
+  d.innerHTML = `<div class="okbox" style="text-align:left;max-height:90vh;display:flex;flex-direction:column;gap:8px">
+    <h3 style="margin:0">Elige las tallas</h3>
+    <p class="sub" style="margin:0">${esc(r[2])} · en pulgadas, de la ${r[0]} a la ${r[1]}, de media en media. Toca las que entraron al corte.</p>
+    <div id="tallaPickL" style="overflow:auto;max-height:50vh;display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:6px"></div>
+    <p class="sub" id="tallaPickS" style="margin:0"></p>
+    <button type="button" class="btn block" data-tpok="1">Listo</button>
+    <button type="button" class="btn ghost block" data-tpcl="1">Quitar todas</button>
+    <button type="button" class="btn ghost block" data-tpo="1">✏ Escribir a mano</button>
+    <button type="button" class="btn ghost block" data-tpx="1">Cerrar</button></div>`;
+  document.body.appendChild(d);
+  const pinta = () => {
+    $("tallaPickL").innerHTML = L.map(t => `<button type="button" class="btn sm${sel.includes(t) ? " gold" : " ghost"}" data-tpv="${esc(t)}">${esc(t)}</button>`).join("");
+    $("tallaPickS").textContent = sel.length ? "Elegidas: " + tallasTxtM(sel) : "Ninguna elegida todavía.";
+  };
+  pinta();
+  d.addEventListener("click", e => {
+    const v = e.target.closest("[data-tpv]");
+    if (v) { const t = v.dataset.tpv, i = sel.indexOf(t); if (i >= 0) sel.splice(i, 1); else sel.push(t); pinta(); return }
+    if (e.target.closest("[data-tpcl]")) { sel = []; pinta(); return }
+    if (e.target.closest("[data-tpok]")) {
+      el.value = tallasTxtM(sel);
+      el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true }));
+      d.remove(); toast(sel.length ? "Tallas: " + el.value : "Sin tallas"); return
+    }
+    if (e.target.closest("[data-tpo]")) { d.remove(); el._libre = 1; setTimeout(() => { try { el.focus() } catch (x) { } }, 50); return }
+    if (e.target.closest("[data-tpx]")) d.remove()
+  })
+};
 </script>
 </body></html>
