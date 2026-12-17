@@ -966,7 +966,7 @@ $("f").addEventListener("submit",async e=>{e.preventDefault();const f=S.form,err
   try{resp=await call("guardarReporte",S.token,p.rec,p.fotos,p.firmas,p.pdf);
     if(!resp.ok&&resp.sesion){setCola([...cola().filter(c=>c.rec.id!==p.rec.id),p]);ls.set("draft3",null);cerrarSesion("Tu acceso ya no está activo. Tu reporte quedó guardado en el celular y se enviará cuando vuelvas a ingresar.");return}
     if(!resp.ok){err.textContent=resp.msg||"No se pudo guardar.";err.hidden=false;return}}
-  catch(x){if(netErr(x)&&!wasEdit){setCola([...cola().filter(c=>c.rec.id!==p.rec.id),p]);estado="cola"}else{err.textContent="No se pudo guardar. Revisa tu conexión y vuelve a tocar Guardar; tus datos siguen aquí.";err.hidden=false;return}}
+  catch(x){if(netErr(x)&&!wasEdit){setCola([...cola().filter(c=>c.rec.id!==p.rec.id),p]);estado="cola"}else{err.textContent=msgGuardar(x);/* v184 */err.hidden=false;return}}
   finally{bt.disabled=false;bt.textContent=S.editing?"Guardar corrección":"Guardar reporte"}
   S.editing=null;S.editSrc=null;ls.set("draft3",null);const last={id:p.rec.id,of:p.rec.of};
   const h=ls.get("hoy",{}),n=(h[today()]||0)+(wasEdit?0:1);ls.set("hoy",{[today()]:n});
@@ -1793,7 +1793,7 @@ $("mfForm").addEventListener("submit",async e=>{e.preventDefault();const f=S.mf,
     try{resp=await call("guardarReporte",S.token,p.rec,p.fotos,p.firmas,p.pdf);
       if(!resp.ok&&resp.sesion){setCola([...cola().filter(c=>c.rec.id!==rec.id),p]);ls.set("mf_"+f.mod,null);if(LIBS[f.mod]&&LIBS[f.mod].ok&&!wasEdit){libSet(f.mod);libQuitar(f.id,f)}cerrarSesion("Tu acceso ya no está activo. El reporte quedó guardado en el celular.");return}
       if(!resp.ok){err.textContent=resp.msg||"No se pudo guardar.";err.hidden=false;return}}
-    catch(x){if(netErr(x)&&!wasEdit){setCola([...cola().filter(c=>c.rec.id!==rec.id),p]);estado="cola"}else{err.textContent="No se pudo guardar. Revisa tu conexión y vuelve a tocar Guardar; tus datos siguen aquí.";err.hidden=false;return}}
+    catch(x){if(netErr(x)&&!wasEdit){setCola([...cola().filter(c=>c.rec.id!==rec.id),p]);estado="cola"}else{err.textContent=msgGuardar(x);/* v184 */err.hidden=false;return}}
     ls.set("mf_"+f.mod,null);const keep={c:{}};/* v174: nada del reporte anterior */S.mfEdit=null;S.mfSrc=null;
     if(wasEdit){toast("Corrección guardada");okSubido(false,"Corrección subida",`${MODULOS[f.mod].n}${rec.res?" · "+rec.res:""}. Ya está actualizada en el Excel y en Drive.`,rec);go(S.admin||histOk()?"hist":"home");return}
     /* v174: la hoja que queda al guardar ya no hereda nada (ni cliente, ni proveedor, ni
@@ -3333,7 +3333,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v183";
+const APP_VER="cs-v184";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3343,6 +3343,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v184",f:"17/12/2026",it:[["todos","🔎 <b>Si un reporte no se puede guardar, ahora la app dice por qué.</b> Antes salía siempre «Revisa tu conexión», aunque el problema fuera otro. Ahora, si es la sesión te dice que vuelvas a ingresar, si es la señal te lo dice, y si el servidor contestó algo, sale su mensaje tal cual. Tus datos se quedan en la pantalla en todos los casos."]]},
  {v:"cs-v183",f:"17/12/2026",it:[["aud","📷 <b>Auditoría de Corte ya acepta fotos.</b> Entre «Resultado» y «Comentarios» tienes «Agregar foto»: hasta 6, con la cámara o de la galería, y debajo de cada una escribes qué defecto u observación muestra. Salen en una hoja aparte del reporte, con su pie de foto, igual que en Telas y Avíos."]]},
  {v:"cs-v182",f:"17/12/2026",it:[["aud","⏸ <b>En Auditoría de Corte puedes dejar la auditoría pendiente.</b> Si falta un dato para cerrar (un resultado, un avío, una respuesta del taller), toca «⏸ Pendiente», escribe qué falta y la hoja se queda en tu celular: <b>no se envía nada</b> y puedes cambiar lo que quieras sin pedir permiso a nadie. Cada vez que anotes una actualización queda la fecha y la hora de cuando la escribiste. Cuando ya esté todo, toca «✅ OF cerrada · guardar»: se guarda y se envía como siempre, y el historial del pendiente se va con el reporte en los comentarios, así que sale en el PDF y en el Excel. Desde ese momento, para corregir necesitas la autorización de la administradora, como en el resto de formatos."]]},
  {v:"cs-v181",f:"17/12/2026",it:[["aud","📏 <b>Las tallas de Corte ya van de media en media.</b> El cuadro ahora trae 14 · 14 1/2 · 15 · 15 1/2 y así hasta el final, en camisería, sacos y pantalón. Si ya tenías escrito «14½» o «14.5», se entiende igual, y al guardar se ordenan de menor a mayor contando la media."],["todos","✍ <b>En Auditoría de Corte ya no se pide la firma del jefe de corte.</b> Quedan la del auditor de calidad en la app, y en el reporte la jefatura de calidad y la gerencia de producción."]]},
@@ -7806,5 +7807,27 @@ document.addEventListener("click", e => {
   if (!b || !pendEs()) return;
   try { pendAObs(S.mf) } catch (x) { }
 }, true);
+
+/* ================= v184: cuando no se puede guardar, que diga por qué ==============
+   Karina, desde la web de ADM: «¿puedes revisar por qué lo que estoy completando en ADM
+   no carga?», con el recuadro rojo «No se pudo guardar. Revisa tu conexión…».
+   Ese texto salía SIEMPRE, viniera de donde viniera el fallo: `call()` lanza el error
+   que manda el servidor (`j.e`) y el catch lo tiraba a la basura y ponía el mensaje de
+   conexión. Así no hay forma de saber qué pasó. Ahora el motivo se ve: si es la sesión,
+   lo dice con todas sus letras; si es de red, el mensaje de siempre; y si es cualquier
+   otra cosa, sale el mensaje del servidor tal cual, que es lo que hace falta para
+   arreglarlo. El error completo queda además en la consola del navegador. En los dos
+   formularios: Auditoría Final y los modulares. No cambia nada de lo que se guarda. */
+function msgGuardar(x) {
+  try { console.error("[Calidad Samitex] no se pudo guardar:", x) } catch (e) { }
+  const m = String((x && x.message) || x || "").replace(/^NetworkError:\s*/i, "").trim();
+  const cola = "; tus datos siguen aquí.";
+  if (!m || /failed to fetch|sin señal|load failed|^network|^http \d/i.test(m))
+    return "No se pudo guardar. Revisa tu conexión y vuelve a tocar Guardar" + cola;
+  if (/SESION/i.test(m))
+    return "Tu sesión ya no está activa. Vuelve a ingresar y toca Guardar otra vez" + cola;
+  return "No se pudo guardar. El servidor contestó: «" + m + "». Vuelve a tocar Guardar" + cola +
+    " Si sale otra vez, apunta ese mensaje tal cual: dice qué hay que arreglar.";
+}
 </script>
 </body></html>
