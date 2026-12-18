@@ -3333,7 +3333,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v184";
+const APP_VER="cs-v185";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3343,6 +3343,7 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v185",f:"18/12/2026",it:[["aud","📍 <b>Marcar asistencia dentro de un taller ya funciona.</b> Antes la app pedía la ubicación solo por satélite y, bajo techo y sin wifi, no la conseguía: salía «No se pudo obtener la ubicación» y no dejaba marcar. Ahora, si esa no sale, la pide otra vez del modo normal (antenas y wifi), que dentro de un local sí responde. Y si cierras la cámara sin tomar la foto, la app te avisa en vez de quedarse callada."]]},
  {v:"cs-v184",f:"17/12/2026",it:[["todos","🔎 <b>Si un reporte no se puede guardar, ahora la app dice por qué.</b> Antes salía siempre «Revisa tu conexión», aunque el problema fuera otro. Ahora, si es la sesión te dice que vuelvas a ingresar, si es la señal te lo dice, y si el servidor contestó algo, sale su mensaje tal cual. Tus datos se quedan en la pantalla en todos los casos."]]},
  {v:"cs-v183",f:"17/12/2026",it:[["aud","📷 <b>Auditoría de Corte ya acepta fotos.</b> Entre «Resultado» y «Comentarios» tienes «Agregar foto»: hasta 6, con la cámara o de la galería, y debajo de cada una escribes qué defecto u observación muestra. Salen en una hoja aparte del reporte, con su pie de foto, igual que en Telas y Avíos."]]},
  {v:"cs-v182",f:"17/12/2026",it:[["aud","⏸ <b>En Auditoría de Corte puedes dejar la auditoría pendiente.</b> Si falta un dato para cerrar (un resultado, un avío, una respuesta del taller), toca «⏸ Pendiente», escribe qué falta y la hoja se queda en tu celular: <b>no se envía nada</b> y puedes cambiar lo que quieras sin pedir permiso a nadie. Cada vez que anotes una actualización queda la fecha y la hora de cuando la escribiste. Cuando ya esté todo, toca «✅ OF cerrada · guardar»: se guarda y se envía como siempre, y el historial del pendiente se va con el reporte en los comentarios, así que sale en el PDF y en el Excel. Desde ese momento, para corregir necesitas la autorización de la administradora, como en el resto de formatos."]]},
@@ -7829,5 +7830,51 @@ function msgGuardar(x) {
   return "No se pudo guardar. El servidor contestó: «" + m + "». Vuelve a tocar Guardar" + cola +
     " Si sale otra vez, apunta ese mensaje tal cual: dice qué hay que arreglar.";
 }
+
+/* ================= v185: marcar asistencia en un taller =============================
+   Karina: «¿por qué no pueden marcar su asistencia en talleres?… Patricia quiso marcar
+   y no le dejó».
+   La marca pide foto y ubicación. La ubicación se pedía UNA sola vez y con precisión
+   alta (`enableHighAccuracy:true`), que es la que usa el satélite: dentro de un taller,
+   con techo y sin wifi, eso no engancha en 20 segundos y la app se plantaba con «No se
+   pudo obtener la ubicación». Ahora, si la precisa no sale, se vuelve a pedir en modo
+   normal —la que el celular saca de las antenas y el wifi, que dentro de un local sí
+   responde— y vale una posición de hasta diez minutos antes. Se sigue mandando lo mismo
+   al servidor: latitud, longitud y precisión; solo cambia de dónde salen.
+   Y si cierran la cámara sin tomar la foto, antes no pasaba nada y parecía que la app
+   estaba rota: ahora lo dice. En los reportes no cambia nada: ahí la ubicación se pide
+   con 8 segundos y no se insiste. */
+{ const _ga = geoAhora;
+  geoAhora = async function (ms) {
+    const g = await _ga(ms);
+    if (g && (g.lat != null || g.denegado)) return g;   /* salió, o el celular dice que no */
+    if (!ms || ms < 15000) return g;                    /* los reportes no esperan más */
+    return await new Promise(res => {
+      if (!navigator.geolocation) return res(g);
+      let fin = false; const dar = v => { if (!fin) { fin = true; res(v) } };
+      setTimeout(() => dar(g), 18000);
+      navigator.geolocation.getCurrentPosition(p => {
+        const x = { lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy), ts: Date.now() };
+        try { ls.set("geo_ult", x) } catch (e) { }
+        dar(x)
+      }, e => dar(e && e.code === 1 ? { denegado: 1 } : g),
+        { enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 })
+    })
+  } }
+/* si cierran la cámara sin tomar la foto, que lo diga */
+let ASIS_FOTO_T = null;
+{ const _am = asisMarcar;
+  asisMarcar = function (tipo) {
+    const r = _am.apply(this, arguments);
+    clearTimeout(ASIS_FOTO_T);
+    if (asisTipo) ASIS_FOTO_T = setTimeout(() => {
+      if (!asisTipo) return;
+      const m = $("asisMsg"); if (m) { m.className = "note err"; m.textContent = "No se tomó la foto, así que no quedó marcada. Toca otra vez el botón y acepta la cámara." }
+      asisTipo = null
+    }, 75000);
+    return r
+  } }
+{ const inp = $("asisFoto");
+  if (inp) { const _oc = inp.onchange; inp.onchange = function (e) { clearTimeout(ASIS_FOTO_T); ASIS_FOTO_T = null; return _oc.apply(this, arguments) } } }
 </script>
 </body></html>
