@@ -3333,7 +3333,7 @@ function plegable(id){const c=$(id);if(!c||c.classList.contains("plg"))return;co
   hd.addEventListener("click",t);hd.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();t()}})}
 ["pruebaCard","procAdm"].forEach(plegable);
 /* ================= v92: aviso «Hay una versión nueva» + ventana de novedades */
-const APP_VER="cs-v185";
+const APP_VER="cs-v187";
 const verN=v=>parseInt(String(v||"").replace(/\D/g,""),10)||0;
 function updBanner(){if($("updBan"))return;document.body.insertAdjacentHTML("beforeend",`<div id="updBan" role="status" style="position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;background:var(--surface);color:var(--fg);border:1px solid var(--gold);border-radius:14px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 24px)"><span style="font-weight:600;flex:1;min-width:0;line-height:1.2">🔄 Hay una versión nueva</span><button type="button" class="btn gold sm" id="updGo" style="white-space:nowrap;flex:none">Actualizar ahora</button><button type="button" class="btn ghost sm" id="updNo" aria-label="Después">✕</button></div>`);
   $("updGo").onclick=()=>{$("updGo").textContent="Actualizando…";location.reload()};$("updNo").onclick=()=>{$("updBan").remove();setTimeout(updBanner,30*60000)}}
@@ -3343,6 +3343,8 @@ async function updChk(){if(!navigator.onLine)return;try{const r=navigator.servic
 setTimeout(updChk,15000);setInterval(updChk,10*60000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")updChk()});
 /* novedades por versión: p = a quién le sirve (todos, adm, jef, aud, sup, gp, inv) */
 const NOVEDADES=[
+ {v:"cs-v187",f:"18/12/2026",it:[["todos","📤 <b>Si un reporte se queda «esperando señal», la app ahora dice por qué.</b> Antes el aviso se quedaba quieto sin explicar nada, aunque tuvieras señal. Ahora, debajo del aviso sale el motivo y se queda ahí: si tu sesión se cerró te dice que vuelvas a ingresar con tu DNI, y si el servidor rechazó el reporte sale su mensaje tal cual para que lo pases a Calidad. El reporte nunca se pierde: sigue guardado en el celular."]]},
+ {v:"cs-v186",f:"18/12/2026",it:[["adm","🧪 <b>Escenario de prueba: importa una copia y mira la app con esos datos.</b> En la pantalla de inicio de ADM hay una tarjeta nueva: eliges el archivo .json de un respaldo y la app te lo muestra entero —reportes, equipo, asistencia, tiempos, tablero— <b>sin tocar el servidor</b>. Mientras el escenario está puesto no se escribe nada en la hoja, ni en Drive, ni se manda un correo. Al recargar la página se sale solo."]]},
  {v:"cs-v185",f:"18/12/2026",it:[["aud","📍 <b>Marcar asistencia dentro de un taller ya funciona.</b> Antes la app pedía la ubicación solo por satélite y, bajo techo y sin wifi, no la conseguía: salía «No se pudo obtener la ubicación» y no dejaba marcar. Ahora, si esa no sale, la pide otra vez del modo normal (antenas y wifi), que dentro de un local sí responde. Y si cierras la cámara sin tomar la foto, la app te avisa en vez de quedarse callada."]]},
  {v:"cs-v184",f:"17/12/2026",it:[["todos","🔎 <b>Si un reporte no se puede guardar, ahora la app dice por qué.</b> Antes salía siempre «Revisa tu conexión», aunque el problema fuera otro. Ahora, si es la sesión te dice que vuelvas a ingresar, si es la señal te lo dice, y si el servidor contestó algo, sale su mensaje tal cual. Tus datos se quedan en la pantalla en todos los casos."]]},
  {v:"cs-v183",f:"17/12/2026",it:[["aud","📷 <b>Auditoría de Corte ya acepta fotos.</b> Entre «Resultado» y «Comentarios» tienes «Agregar foto»: hasta 6, con la cámara o de la galería, y debajo de cada una escribes qué defecto u observación muestra. Salen en una hoja aparte del reporte, con su pie de foto, igual que en Telas y Avíos."]]},
@@ -7876,5 +7878,132 @@ let ASIS_FOTO_T = null;
   } }
 { const inp = $("asisFoto");
   if (inp) { const _oc = inp.onchange; inp.onchange = function (e) { clearTimeout(ASIS_FOTO_T); ASIS_FOTO_T = null; return _oc.apply(this, arguments) } } }
+/* ================= v186: importador de escenario de prueba
+   Karina: «en el sistema coloca un importador para hacer un escenario de prueba».
+   Carga el JSON de una copia de respaldo y hace que la ADM vea TODA la app con esos
+   datos, sin tocar el servidor: mientras el escenario está puesto, admin() no sale a
+   internet ni una vez —las lecturas salen del archivo y las escrituras se rechazan—,
+   así que el escenario no puede ensuciar la hoja, Drive ni los correos.
+   Vive solo en memoria: al recargar la página se sale solo. */
+let ESC=null;
+const escArr=v=>Array.isArray(v)?v:(v&&Array.isArray(v.rows)?v.rows:(v&&Array.isArray(v.lista)?v.lista:[]));
+function escLeer(d){
+  if(!d||typeof d!=="object"||Array.isArray(d))throw new Error("Ese archivo no es una copia de Calidad Samitex.");
+  const R=d.reportes||d.REPORTES;
+  if(!Array.isArray(R))throw new Error("El archivo no trae la lista de reportes.");
+  return{reportes:R,auditores:escArr(d.auditores),asistencia:escArr(d.asistencia),
+    clientes:escArr(d.clientes),admins:escArr(d.admins||d.adminLista),
+    correcciones:escArr(d.correcciones),tiempos:escArr(d.tiempos),tablero:escArr(d.tablero),
+    config:d.config||{},meta:d._meta||{}}}
+/* todo lo que escribe queda bloqueado, por nombre de función */
+const ESC_BLOQ=/^admin(Guardar|Eliminar|Registrar|Cambiar|Crear|Quitar|Autorizar|Cancelar|Corregir|Asignar|Pedir|Excel|Probar|Regularizar|Firmante|Accion|Clave|Cargo|Permisos|Lineas|Horarios|VB)/;
+const ESC_FN={
+ adminReportes:()=>ESC.d.reportes,
+ adminAuditores:()=>ESC.d.auditores,
+ adminTiempos:()=>ESC.d.tiempos,
+ adminTablero:()=>ESC.d.tablero,
+ adminCorrecciones:()=>({ok:true,rows:ESC.d.correcciones}),
+ adminClientes:()=>({ok:true,lista:ESC.d.clientes,pend:[]}),
+ adminConfig:()=>({...ESC.d.config,principal:true}),
+ adminLista:()=>({yo:"ESCENARIO",principal:true,lista:ESC.d.admins}),
+ adminVBPend:()=>({ok:true,rows:[]}),
+ adminRepMod:()=>({ok:true,rows:ESC.d.reportes.filter(r=>(r.mod||"af")==="proceso")}),
+ adminFotoAsis:()=>({ok:false,msg:"Las fotos están en Drive; el escenario solo trae los datos."}),
+ adminAsistencia:(desde,hasta)=>{const f=String(desde||""),h=String(hasta||f);
+   const rows=ESC.d.asistencia.filter(r=>{const x=String(r.fecha||"");return !f||(x>=f&&x<=h)});
+   return{ok:true,hora:"08:30",rows}},
+ imagenes:()=>({ok:true,fotos:[],firmaA:"",firmaT:"",firmaVB:"",vbNom:"",vbObs:""}),
+ descargarPdf:()=>({ok:false,msg:"El escenario trae los datos, no los PDF: esos siguen en Drive."})};
+function escBanner(){let b=$("escBar");
+  if(!ESC){if(b)b.hidden=true;return}
+  if(!b){b=document.createElement("div");b.id="escBar";
+    b.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:8px;background:#1d4ed8;color:#fff;padding:6px 12px;font:600 13px var(--font-body)";
+    (document.querySelector(".top")||document.body).appendChild(b)}
+  b.innerHTML=`<span>🧪 ESCENARIO DE PRUEBA · ${esc(ESC.nom)} · el servidor no se toca</span><button type="button" class="btn sm" id="escSalirB" style="background:#fff;color:#1d4ed8">Salir del escenario</button>`;
+  b.hidden=false;$("escSalirB").onclick=escSalir}
+function escEntrar(d,nom){
+  if(S.prueba){toast("Sal primero del modo prueba.");return}
+  const _adm=window.admin,_cal=window.call;
+  ESC={d,nom,ts:Date.now(),_adm,_cal};
+  window.admin=async function(fn,...a){
+    if(ESC_FN[fn])return ESC_FN[fn](...a);
+    if(ESC_BLOQ.test(fn)){toast("Escenario de prueba: no se guarda nada.");return{ok:false,msg:"Escenario de prueba: no se guarda nada."}}
+    return{ok:false,msg:"Eso no está en el escenario de prueba."}};
+  /* mientras el escenario está puesto la app no sale a internet ni para comprobar la sesión */
+  window.call=async function(fn,...a){
+    if(S.prueba&&PRB_FN[fn])return PRB_FN[fn](...a);
+    if(ESC_FN[fn])return ESC_FN[fn](...a.slice(1));
+    if(ESC_BLOQ.test(fn))return{ok:false,msg:"Escenario de prueba: no se guarda nada."};
+    return{ok:false,msg:"Escenario de prueba: la app no sale a internet."}};
+  TEAM=[];HIS=[];TAB=null;try{INF.rows=null;INF.t=0}catch(e){}
+  escBanner();escCardRender();go("home");renderHome();renderTabs();scrollTo(0,0);
+  toast(`Escenario cargado: ${fmt(d.reportes.length)} reportes. Nada de lo que hagas sale al servidor.`)}
+function escSalir(){if(!ESC)return;window.admin=ESC._adm;window.call=ESC._cal;ESC=null;
+  TEAM=[];HIS=[];TAB=null;try{INF.rows=null;INF.t=0}catch(e){}
+  escBanner();escCardRender();go("home");renderHome();renderTabs();scrollTo(0,0);
+  toast("Saliste del escenario. La app vuelve a los datos reales.")}
+async function escSubir(file){
+  const st=$("escSt");const di=(h,e)=>{if(st){st.className=e?"note err":"sub";st.innerHTML=h}};
+  di(`Leyendo <b>${esc(file.name)}</b> (${fmt(Math.round(file.size/1024))} KB)…`);
+  let d;try{d=escLeer(JSON.parse(await file.text()))}catch(x){di("No se pudo cargar: "+esc(x.message||String(x)),1);return}
+  escEntrar(d,file.name.replace(/\.json$/i,""));
+  di(`Cargado: <b>${fmt(d.reportes.length)}</b> reportes · ${fmt(d.auditores.length)} auditores · ${fmt(d.asistencia.length)} marcas · ${fmt(d.tiempos.length)} tiempos · ${fmt(d.correcciones.length)} correcciones.`)}
+function escCardRender(){
+  const home=$("v-home");if(!home)return;
+  let c=$("escCard");
+  const on=!!(S.admin&&!S.prueba);
+  if(!c){c=document.createElement("div");c.className="card";c.id="escCard";
+    const ref=$("pruebaCard");if(ref&&ref.parentNode)ref.parentNode.insertBefore(c,ref);else home.appendChild(c)}
+  c.hidden=!on;if(!on)return;
+  c.innerHTML=ESC
+   ?`<div class="hd"><h3>🧪 Escenario de prueba</h3><span class="sub">Puesto</span></div>
+     <p class="sub">Estás viendo la app con los datos de <b>${esc(ESC.nom)}</b>. Mientras esté puesto, <b>nada sale al servidor</b>: ni la hoja, ni Drive, ni los correos. Al recargar la página se sale solo.</p>
+     <p class="sub" id="escSt"></p>
+     <button type="button" class="btn" id="escOut">Salir del escenario</button>`
+   :`<div class="hd"><h3>🧪 Escenario de prueba</h3><span class="sub">Importar una copia</span></div>
+     <p class="sub">Carga el <b>.json</b> de una copia de respaldo y la app te la muestra entera —reportes, equipo, asistencia, tiempos, tablero— <b>sin tocar el servidor</b>. Sirve para probar cambios, enseñar la app o revisar una copia antigua.</p>
+     <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn" id="escUp">📥 Importar copia (.json)</button></div>
+     <input type="file" id="escFile" accept=".json,application/json" hidden>
+     <p class="sub" id="escSt" style="margin:6px 0 0"></p>`;
+  if($("escOut"))$("escOut").onclick=escSalir;
+  if($("escUp")){$("escUp").onclick=()=>$("escFile").click();
+    $("escFile").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)escSubir(f)}}}
+{const _rh6=renderHome;renderHome=function(){const x=_rh6.apply(this,arguments);try{escCardRender()}catch(e){}return x}}
+/* ================= v187: si el reporte en cola no sale, la app dice por qué
+   Karina: «Clara quiere subir este reporte y su app no le deja», con el aviso
+   «1 reporte esperando señal» quieto y el celular con 4G.
+   `enviarCola` se callaba en los tres casos que importan: si `S.token` era null
+   —la sesión se cerró— salía por `break` sin decir nada y el aviso se quedaba ahí
+   para siempre; si el servidor contestaba `{ok:false,msg}` el motivo iba en un toast
+   que se va en segundos; y el `catch` de fuera lo tapaba todo. Ahora el motivo se
+   escribe DENTRO del propio aviso y se queda hasta que el reporte salga.
+   No cambia ni un dato de lo que se envía, ni el orden, ni los reintentos. */
+let COLA_MSG="";
+function colaMsg(t){COLA_MSG=t||"";try{renderCola()}catch(e){}}
+const COLA_SES="Tu sesión se cerró. Vuelve a ingresar con tu DNI y el reporte se enviará solo.";
+enviarCola=async function(manual){
+  if(enviando||!cola().length)return;
+  if(!S.token){colaMsg(COLA_SES);return}
+  enviando=true;let ok=0;
+  try{
+    for(const p of cola()){
+      if(!S.token){colaMsg(COLA_SES);break}
+      try{
+        const r=await call("guardarReporte",S.token,p.rec,p.fotos,p.firmas,p.pdf);
+        if(!r.ok&&r.sesion){cerrarSesion("Tu acceso ya no está activo. Vuelve a ingresar con tu DNI para enviar los reportes guardados.");break}
+        if(r.ok){setCola(cola().filter(x=>x.rec.id!==p.rec.id));ok++;colaMsg("")}
+        else{colaMsg("El servidor no aceptó el reporte: «"+(r.msg||"sin mensaje")+"». El reporte sigue guardado aquí; apunta ese texto y avisa a Calidad.");break}
+      }catch(x){
+        try{console.error("[Calidad Samitex] cola:",x)}catch(e){}
+        if(netErr(x)){colaMsg(navigator.onLine?"No se pudo llegar al servidor. Se vuelve a intentar solo cada minuto.":"Sin señal. Se enviará solo al reconectar.");break}
+        colaMsg("No se pudo enviar: «"+String((x&&x.message)||x)+"». El reporte sigue guardado aquí.");break}
+    }
+  }catch(x){colaMsg("No se pudo enviar: «"+String((x&&x.message)||x)+"». El reporte sigue guardado aquí.")}
+  finally{enviando=false}
+  if(ok){colaMsg("");toast(`${ok} reporte${ok>1?"s":""} enviado${ok>1?"s":""} desde el celular`)}
+};
+{const _rc=renderCola;renderCola=function(){const x=_rc.apply(this,arguments);
+  try{const b=$("cola");if(b&&!b.hidden&&COLA_MSG)b.insertAdjacentHTML("beforeend",`<div class="note err" style="margin-top:8px">${esc(COLA_MSG)}</div>`)}catch(e){}
+  return x}}
 </script>
 </body></html>
